@@ -1,0 +1,15 @@
+# Baseline clang-format de ABDBankManager — generada midiendo HEAD (7c9cb20) con la
+# MISMA medicion de la CI (hook VERIFY_ONLY con clang-format 18.1.8 sobre git ls-files): 9
+# ficheros con deuda (fecha de medicion: 2026-10-13). Firma por fichero
+# (fichero|mensaje): el mensaje de clang-format es generico y linea/col se
+# mueven al editar, asi que el candado es que NINGUN fichero nuevo tenga
+# deuda; pagar la deuda de un fichero solo genera el aviso de prune.
+Source/Core/BuildVersion.h|code should be clang-formatted [-Wclang-format-violations]
+Source/State/ParameterRegistry.gen.cpp|code should be clang-formatted [-Wclang-format-violations]
+Source/State/ParameterRegistry.gen.h|code should be clang-formatted [-Wclang-format-violations]
+apps/juce-plugin/PluginEditor.cpp|code should be clang-formatted [-Wclang-format-violations]
+apps/juce-plugin/PluginEditor.h|code should be clang-formatted [-Wclang-format-violations]
+apps/juce-plugin/PluginProcessor.cpp|code should be clang-formatted [-Wclang-format-violations]
+cpp/Generated/ModelContracts.gen.h|code should be clang-formatted [-Wclang-format-violations]
+cpp/tests/BankManagerCoreTests.cpp|code should be clang-formatted [-Wclang-format-violations]
+packages/core/src/BuildVersion.h|code should be clang-formatted [-Wclang-format-violations]
