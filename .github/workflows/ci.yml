@@ -888,10 +888,10 @@ jobs:
   # fuera de la baseline, la ausencia de la propia baseline, y que la comprobacion
   # no llegue a medirse. El `2>&1` no es opcional: cppcheck escribe los hallazgos
   # en stderr, y medir sin el siempre cuenta 0.
-# ALCANCE: Source, apps y cpp. Excluidos por --suppress='*:nombre' (coincidencia por
-# sufijo, verificada con cppcheck 2.21): *.gen.* — Source/State/ParameterRegistry.gen.*
-# y cpp/Generated/ModelContracts.gen.h. GITS/ (checkout de JUCE vendido, 3245 ficheros)
-# y cpp/build-test (artefactos de build) no se escanean: no son codigo nuestro.
+# ALCANCE: Source, apps y cpp. GITS/ (checkout de JUCE vendido, 3245 ficheros) y
+# cpp/build-test (artefactos de build) no se escanean: no son codigo nuestro.
+# Exclusiones --suppress: UNICA fuente .github/cppcheck-excludes.txt (la lee este
+# gate); aqui no se enumeran para que workflow, comentario y baseline no diverjan.
   cppcheck:
     name: cppcheck (bloqueante, baseline)
     runs-on: ubuntu-latest
@@ -946,8 +946,30 @@ jobs:
         # grep -f no casaria nada y TODO pareceria hallazgo nuevo.
         bl=$(mktemp)
         tr -d '\r' < "$baseline" > "$bl"
+        # Exclusiones: UNICA fuente .github/cppcheck-excludes.txt — una entrada por
+        # linea ('#' comenta); sin '-' inicial es patron de --suppress y con '-' es
+        # flag literal. Un fichero ausente es error: sin el, workflow, comentario y
+        # baseline divergirian, que es exactamente lo que este diseno evita.
+        excludes=.github/cppcheck-excludes.txt
+        if [ ! -f "$excludes" ]; then
+          echo "::error title=cppcheck::no existe $excludes: las exclusiones viven ahi y solo ahi."
+          exit 1
+        fi
+        supresiones=()
+        while IFS= read -r linea || [ -n "$linea" ]; do
+          linea=${linea%%#*}
+          linea=${linea#"${linea%%[![:space:]]*}"}
+          linea=${linea%"${linea##*[![:space:]]}"}
+          [ -z "$linea" ] && continue
+          if [ "${linea:0:1}" = "-" ]; then
+            read -r -a partes <<< "$linea"
+            supresiones+=("${partes[@]}")
+          else
+            supresiones+=("--suppress=$linea")
+          fi
+        done < "$excludes"
         set +e
-        salida=$(cppcheck --enable=warning,performance,portability --std=c++20 --suppress=missingIncludeSystem --suppress='*:*.gen.*' --template='{severity}|{file}|{line}|{message}' Source apps cpp 2>&1)
+        salida=$(cppcheck --enable=warning,performance,portability --std=c++20 --suppress=missingIncludeSystem "${supresiones[@]}" --template='{severity}|{file}|{line}|{message}' Source apps cpp 2>&1)
         codigo=$?
         set -e
         if [ -z "$salida" ]; then
