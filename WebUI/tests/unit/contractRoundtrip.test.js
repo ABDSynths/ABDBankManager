@@ -6,13 +6,13 @@
  * Also tests getContractForSysex() identification accuracy.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from "vitest";
 import {
   allModelContracts as MODEL_CONTRACTS,
   getModelContract,
-  getHardwareIds
-} from '../../../Source/Contracts/Models/index.ts';
-import { getContractForSysex, splitSysExMessages } from '../../src/core/sysexParser.js';
+  getHardwareIds,
+} from "../../../Source/Contracts/Models/index.ts";
+import { getContractForSysex, splitSysExMessages } from "../../src/core/sysexParser.js";
 
 // ─── Helpers ───
 
@@ -21,8 +21,8 @@ function randomBytes(size, seed = 42) {
   const data = new Uint8Array(size);
   let s = seed;
   for (let i = 0; i < size; i++) {
-    s = (s * 1103515245 + 12345) & 0x7FFFFFFF;
-    data[i] = s & 0xFF;
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    data[i] = s & 0xff;
   }
   return data;
 }
@@ -32,16 +32,21 @@ function randomBytes(size, seed = 42) {
  * Prophecy 535-byte patches have 3-byte tail without control byte; mask tail to 7-bit. */
 function patchPayload(contract) {
   const data = randomBytes(contract.patchDataSize);
-  // DX7 VMEM bytes are 7-bit; mask to preserve roundtrip fidelity
-  if (contract.modelId === 'yamaha-dx7') {
-    for (let i = 0; i < data.length; i++) data[i] &= 0x7F;
+  // DX7 VMEM, Roland D-50, Roland CM-32L and Access Virus B/C bytes are 7-bit; mask to preserve roundtrip fidelity
+  if (
+    contract.modelId === "yamaha-dx7" ||
+    contract.modelId === "roland-d50" ||
+    contract.modelId === "roland-cm32" ||
+    contract.modelId === "access-virus-b"
+  ) {
+    for (let i = 0; i < data.length; i++) data[i] &= 0x7f;
   }
   // Prophecy: 535 = 76*7 + 3, last 3 bytes have no control byte → mask to 7-bit
-  if (contract.modelId === 'korg-prophecy') {
+  if (contract.modelId === "korg-prophecy") {
     const rem = contract.patchDataSize % 7;
     if (rem > 0) {
       for (let i = contract.patchDataSize - rem; i < contract.patchDataSize; i++) {
-        data[i] &= 0x7F;
+        data[i] &= 0x7f;
       }
     }
   }
@@ -50,13 +55,12 @@ function patchPayload(contract) {
 
 // Module-level: contracts that implement both build and parse
 const contractsWithSysEx = MODEL_CONTRACTS.filter(
-  c => typeof c.buildPatchSysEx === 'function' && typeof c.parsePatchSysEx === 'function'
+  (c) => typeof c.buildPatchSysEx === "function" && typeof c.parsePatchSysEx === "function",
 );
 
 // ─── Contract Roundtrip Tests ───
 
-describe('Contract-Driven SysEx Roundtrip', () => {
-
+describe("Contract-Driven SysEx Roundtrip", () => {
   for (const contract of contractsWithSysEx) {
     describe(`${contract.modelId} (${contract.displayName})`, () => {
       it(`roundtrips ${contract.patchDataSize}-byte patch through build→parse`, () => {
@@ -67,8 +71,8 @@ describe('Contract-Driven SysEx Roundtrip', () => {
         const sysex = contract.buildPatchSysEx(rawData, 0, channel);
 
         // Validate SysEx structure
-        expect(sysex[0]).toBe(0xF0);
-        expect(sysex[sysex.length - 1]).toBe(0xF7);
+        expect(sysex[0]).toBe(0xf0);
+        expect(sysex[sysex.length - 1]).toBe(0xf7);
         expect(sysex[1]).toBe(contract.sysexManufacturerId[0]);
 
         // Parse
@@ -79,41 +83,41 @@ describe('Contract-Driven SysEx Roundtrip', () => {
         // Byte-identical roundtrip
         // NOTE: DX7 uses compressed VMEM(128)↔VCED(155) bit-packing, so
         // random rawData won't survive roundtrip. Skip byte-level check for DX7.
-        if (contract.modelId !== 'yamaha-dx7') {
+        if (contract.modelId !== "yamaha-dx7") {
           for (let i = 0; i < contract.patchDataSize; i++) {
             expect(parsed.rawData[i]).toBe(rawData[i]);
           }
         }
       });
 
-      it('buildPatchSysEx produces valid SysEx envelope', () => {
+      it("buildPatchSysEx produces valid SysEx envelope", () => {
         const rawData = patchPayload(contract);
         const channel = 0; // use channel 0 for variety
         const sysex = contract.buildPatchSysEx(rawData, 0, channel);
 
-        expect(sysex[0]).toBe(0xF0);
-        expect(sysex[sysex.length - 1]).toBe(0xF7);
+        expect(sysex[0]).toBe(0xf0);
+        expect(sysex[sysex.length - 1]).toBe(0xf7);
         // Manufacturer ID matches
         for (let i = 0; i < contract.sysexManufacturerId.length; i++) {
           expect(sysex[1 + i]).toBe(contract.sysexManufacturerId[i]);
         }
       });
 
-      it('parsePatchSysEx rejects non-matching SysEx', () => {
+      it("parsePatchSysEx rejects non-matching SysEx", () => {
         // Send a SysEx from a different manufacturer
-        const fakeSysex = new Uint8Array([0xF0, 0x99, 0x00, 0xF7]);
+        const fakeSysex = new Uint8Array([0xf0, 0x99, 0x00, 0xf7]);
         const parsed = contract.parsePatchSysEx(fakeSysex);
         expect(parsed).toBeNull();
       });
 
-      it('verifyChecksum returns true for built messages', () => {
-        if (typeof contract.verifyChecksum !== 'function') return;
+      it("verifyChecksum returns true for built messages", () => {
+        if (typeof contract.verifyChecksum !== "function") return;
         const rawData = patchPayload(contract);
         const sysex = contract.buildPatchSysEx(rawData, 0, contract.midi?.defaultChannel ?? 1);
         expect(contract.verifyChecksum(sysex)).toBe(true);
       });
 
-      it('extractPatchName returns correct name from built message', () => {
+      it("extractPatchName returns correct name from built message", () => {
         if (!contract.extractPatchName || contract.patchNameMaxLength === 0) return;
 
         const rawData = patchPayload(contract);
@@ -121,7 +125,7 @@ describe('Contract-Driven SysEx Roundtrip', () => {
         const parsed = contract.parsePatchSysEx(sysex);
         const name = contract.extractPatchName(parsed.rawData);
 
-        expect(typeof name).toBe('string');
+        expect(typeof name).toBe("string");
         expect(name.length).toBeLessThanOrEqual(contract.patchNameMaxLength);
       });
     });
@@ -130,22 +134,26 @@ describe('Contract-Driven SysEx Roundtrip', () => {
 
 // ─── getContractForSysex Identification Tests ───
 
-describe('getContractForSysex — contract identification', () => {
+describe("getContractForSysex — contract identification", () => {
   // Compatible variants that share SysEx with a canonical contract
   // getContractForSysex returns the canonical contract for these
   const VARIANT_TO_CANONICAL = {
-    // korg-microkorg has its own distinct Model ID (0x71) in SysEx
+    // korg-microkorg shares the 0x58 family header with the MS2000; 0x71 is
+    // accepted as an input alias, but exported frames use the family header.
     // abd-sm002 has its own SysEx (F0 7D 0A) distinct from Korg hardware (F0 42)
-    'casio-cz1': 'casio-cz101',
-    'casio-cz1000': 'casio-cz101',
-    'casio-cz5000': 'casio-cz101',
-    'roland-juno60': 'roland-juno106',
-    'roland-juno6': 'roland-juno106',
-    'roland-juno-g': 'roland-juno106',
-    'roland-juno-gt': 'roland-juno106',
-    'roland-hs60': 'roland-juno106',
-    'behringer-deepmind6': 'behringer-deepmind12',
-    'behringer-deepmind12d': 'behringer-deepmind12',
+    "korg-microkorg": "korg-ms2000",
+    "casio-cz1": "casio-cz101",
+    "casio-cz1000": "casio-cz101",
+    "casio-cz5000": "casio-cz101",
+    "roland-juno60": "roland-juno106",
+    "roland-juno6": "roland-juno106",
+    "roland-juno-g": "roland-juno106",
+    "roland-juno-gt": "roland-juno106",
+    "roland-hs60": "roland-juno106",
+    "behringer-deepmind6": "behringer-deepmind12",
+    "behringer-deepmind12d": "behringer-deepmind12",
+    "abd-abyssmind-pro": "behringer-deepmind12",
+    "roland-sc55": "boss-dr5",
   };
 
   for (const contract of contractsWithSysEx) {
@@ -163,20 +171,20 @@ describe('getContractForSysex — contract identification', () => {
     });
   }
 
-  it('returns null for empty/invalid input', () => {
+  it("returns null for empty/invalid input", () => {
     expect(getContractForSysex(null)).toBeNull();
     expect(getContractForSysex(new Uint8Array(0))).toBeNull();
-    expect(getContractForSysex(new Uint8Array([0xF0]))).toBeNull();
+    expect(getContractForSysex(new Uint8Array([0xf0]))).toBeNull();
     expect(getContractForSysex(new Uint8Array([0x00, 0x42, 0x30, 0x58, 0x40]))).toBeNull();
   });
 });
 
 // ─── Multi-Message Split + Parse ───
 
-describe('splitSysExMessages + contract parsing', () => {
-  it('parses multiple SysEx messages from concatenated dump', () => {
-    const juno = getModelContract('roland-juno106');
-    const dx7 = getModelContract('yamaha-dx7');
+describe("splitSysExMessages + contract parsing", () => {
+  it("parses multiple SysEx messages from concatenated dump", () => {
+    const juno = getModelContract("roland-juno106");
+    const dx7 = getModelContract("yamaha-dx7");
 
     const junoData = patchPayload(juno);
     const dx7Data = patchPayload(dx7);
@@ -196,15 +204,15 @@ describe('splitSysExMessages + contract parsing', () => {
     const r1 = getContractForSysex(messages[0]);
     const r2 = getContractForSysex(messages[1]);
 
-    expect(r1.contract.modelId).toBe('roland-juno106');
-    expect(r2.contract.modelId).toBe('yamaha-dx7');
+    expect(r1.contract.modelId).toBe("roland-juno106");
+    expect(r2.contract.modelId).toBe("yamaha-dx7");
   });
 });
 
 // ─── Hardware IDs + Contract Consistency ───
 
-describe('Contract ↔ hardwareIds consistency', () => {
-  it('every contract has a hardwareId entry via getHardwareIds', () => {
+describe("Contract ↔ hardwareIds consistency", () => {
+  it("every contract has a hardwareId entry via getHardwareIds", () => {
     for (const contract of MODEL_CONTRACTS) {
       const ids = getHardwareIds(contract.modelId);
       expect(ids).toContain(contract.modelId);

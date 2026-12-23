@@ -1,0 +1,20 @@
+# Dependencias y caché
+node_modules/
+
+# Ficheros generados por los scripts del repo (registry_generator.js,
+# build_contracts_web.js, etc.): se regeneran desde su fuente, no se editan
+# a mano, y formatearlos crearia un diff permanente contra el generador.
+*.gen.js
+*.gen.ts
+
+# Artefactos de build
+build/
+build-bridge/
+build-plugin/
+build-plugin-ninja/
+dist/
+
+# Vendor third-party sin tocar
+WebUI/vendor/
+WebUI/src/vendor-filesaver.mjs
+WebUI/src/vendor-jszip.mjs

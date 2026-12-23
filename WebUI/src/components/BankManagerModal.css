@@ -12,7 +12,7 @@
   left: 0;
   width: 100vw;
   height: 100vh;
-  background: rgba(4, 8, 14, 0.85);
+  background: rgba(var(--color-scrim-rgb), 0.85);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   z-index: 9999;

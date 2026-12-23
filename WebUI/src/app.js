@@ -18,6 +18,7 @@ import { getParameterSchema, hasParameterSchema, detectModelFromPortName, getMod
 import { hexDump } from './core/hexDump.js';
 import { planBankFetch, summarizeBankFetch, midiBridgeBlocksFetch } from './core/fetchFlow.js';
 import { buildSysExViewInfo } from './core/patchSysEx.js';
+import { profileFromModelId, resolveSlotIdentity } from './core/slotProfiles.js';
 import icons from './ui/icons.js';
 import { requestMidiAccess, listMidiPorts, createMidiTransport, fetchBank } from './core/pro800Midi.js';
 import { isBridgeMidiAvailable, createBridgeMidiPorts } from './bridge/hardwareMidi.js';
@@ -159,7 +160,7 @@ let manufacturers = {};
 // hardware it manages (see `isCatalogBlocked`). `plugin-host` is precisely the
 // iframe/`__synthBridge` case; the browser build, the stand-alone JUCE app and
 // WebView2 hosts that talk to their own backend stay standalone.
-const EMBEDDED_HOST = bridge.type === 'plugin-host';
+let EMBEDDED_HOST = bridge.type === 'plugin-host';
 setEmbeddedHost(EMBEDDED_HOST);
 
 // How long the embedded mode waits for the host to answer `requestState` with
@@ -179,6 +180,9 @@ rebuildManufacturers();
 
 // ─── Init ───
 async function init() {
+  bridge.ensureParentBridge?.();
+  EMBEDDED_HOST = bridge.type === 'plugin-host';
+  setEmbeddedHost(EMBEDDED_HOST);
   console.log('[ABD Bank Manager] Starting...', BUILD_VERSION.version);
   document.getElementById('version').textContent = `v${BUILD_VERSION.version}`;
   await runPreMigrationBackup();
@@ -316,7 +320,32 @@ async function init() {
   // Embebido: además del anuncio, se pide la ficha del host (sello de build y
   // nivel de puente). Es lo que permite decir *si* el binario de al lado es
   // antiguo, en vez de insinuarlo cuando el catálogo queda bloqueado.
-  if (EMBEDDED_HOST) requestHostInfo(bridge);
+  if (EMBEDDED_HOST) {
+    requestHostInfo(bridge);
+    // UX1.4: Auto-conectar al sintetizador anfitrión en modo embebido y mostrar sus bancos
+    setTimeout(async () => {
+      try {
+        const hostId = getHostContextModelId() || getContextModelId();
+        if (!hostId) return;
+        const contract = getModelContract(hostId);
+        if (!contract) return;
+        if (!activeMidiTransport && softwareCapabilities(contract)) {
+          connectSoftwareTransport(hostId);
+        }
+        if (!selectedModelId) {
+          selectedManufacturer = contract.manufacturer;
+          selectModel(hostId);
+        }
+        const existingBanks = await getAllBanks();
+        const modelBanks = existingBanks.filter(b => isBankCompatibleWithModel(b, hostId));
+        if (modelBanks.length === 0 && activeMidiTransport) {
+          await handleMidiFetch();
+        }
+      } catch (err) {
+        console.warn('[ABD Bank Manager] Auto-connect to embedded host skipped:', err);
+      }
+    }, 150);
+  }
   // Chip de diagnóstico del anfitrión (sello de build + nivel de puente).
   renderHostDiagnostics();
 
@@ -2003,12 +2032,17 @@ async function captureFromSynth(bank) {
     const patches = await getPatchesForBank(bank.id);
     const slot = Number.isInteger(captured.slot) ? captured.slot : null;
     const existing = slot === null ? null : patches.find(p => p.index === slot);
+    const capturedModelId = captured.modelId || activeMidiModelId;
+    const slotIdentity = {
+      modelId: capturedModelId || undefined,
+      profile: captured.profile ?? profileFromModelId(capturedModelId) ?? undefined,
+    };
 
     if (existing) {
-      await updatePatch(existing.id, { rawData, name });
+      await updatePatch(existing.id, { rawData, name, ...slotIdentity });
     } else {
       const index = slot ?? patches.reduce((max, p) => Math.max(max, p.index), -1) + 1;
-      await createPatch(bank.id, { index, rawData, name });
+      await createPatch(bank.id, { index, rawData, name, ...slotIdentity });
     }
 
     // El banco aprende de dónde salió si aún no lo declaraba (§7.3).
@@ -2093,8 +2127,13 @@ async function handleMidiFetch() {
         || contract.extractPatchName?.(patch.rawData)
         || patch.name
         || `P${patch.slot + 1}`;
-      if (existing) await updatePatch(existing.id, { rawData: patch.rawData, name });
-      else await createPatch(bank.id, { index: patch.slot, rawData: patch.rawData, name });
+      const patchModelId = patch.modelId || activeMidiModelId;
+      const slotIdentity = {
+        modelId: patchModelId || undefined,
+        profile: patch.profile ?? profileFromModelId(patchModelId) ?? undefined,
+      };
+      if (existing) await updatePatch(existing.id, { rawData: patch.rawData, name, ...slotIdentity });
+      else await createPatch(bank.id, { index: patch.slot, rawData: patch.rawData, name, ...slotIdentity });
     }
     navLevel = 'patches';
     await renderNav();
@@ -2170,16 +2209,29 @@ async function handleMidiSendBank(targetModelId = null) {
   const targetName = contract.displayName;
   try {
     const channel = contract.midi?.defaultChannel ?? 1;
+    const confirm = awaitsWriteConfirmation(activeMidiTransport.capabilities);
     if (activeMidiTransport.capabilities?.bulk) {
-      const bulkPatches = patches.map(p => ({ rawData: p.rawData instanceof Uint8Array ? p.rawData : new Uint8Array(p.rawData), slot: p.index }));
-      activeMidiTransport.sendBulk(bulkPatches, channel);
+      const bulkPatches = patches.map(p => ({
+        rawData: p.rawData instanceof Uint8Array ? p.rawData : new Uint8Array(p.rawData),
+        slot: p.index,
+        name: p.name,
+      }));
+      if (confirm) {
+        await activeMidiTransport.sendBulk(bulkPatches, channel, { confirm: true });
+      } else {
+        activeMidiTransport.sendBulk(bulkPatches, channel);
+      }
     } else {
       const delay = contract.interMessageDelayMs || 50;
       for (let i = 0; i < patches.length; i++) {
         const p = patches[i];
         const rawData = p.rawData instanceof Uint8Array ? p.rawData : new Uint8Array(p.rawData);
-        activeMidiTransport.sendPatch({ rawData }, p.index, channel);
-        if (i < patches.length - 1) await new Promise(r => setTimeout(r, delay));
+        if (confirm) {
+          await activeMidiTransport.sendPatch({ rawData, name: p.name }, p.index, channel, { confirm: true });
+        } else {
+          activeMidiTransport.sendPatch({ rawData, name: p.name }, p.index, channel);
+          if (i < patches.length - 1) await new Promise(r => setTimeout(r, delay));
+        }
       }
     }
     toast(`Bank sent to ${targetName} (${patches.length} patches)`, 'success');
@@ -2202,10 +2254,10 @@ window.handleMidiSendPatch = async function () {
     // de ser una promesa a ciegas y un rechazo del destino se ve como error, no como
     // éxito.
     if (awaitsWriteConfirmation(activeMidiTransport.capabilities)) {
-      await activeMidiTransport.sendPatch({ rawData }, patch.index, channel, { confirm: true });
+      await activeMidiTransport.sendPatch({ rawData, name: patch.name }, patch.index, channel, { confirm: true });
       toast(`Patch "${patch.name}" sent and confirmed by ${contract.displayName}`, 'success');
     } else {
-      activeMidiTransport.sendPatch({ rawData }, patch.index, channel);
+      activeMidiTransport.sendPatch({ rawData, name: patch.name }, patch.index, channel);
       toast(`Patch "${patch.name}" sent`, 'success');
     }
   } catch (error) { toast(error.message, 'error'); }
@@ -2427,7 +2479,10 @@ function showHardwareSpecs(modelId) {
 async function handleExport() {
   if (!selectedBankId) { toast('Select a bank', 'error'); return; }
   const { bank, patches } = await exportBank(selectedBankId);
-  const result = await exportToFile(bank, patches, 'abdbank');
+  // El botón "Export .syx" debe producir un volcado Korg por slot, no un ZIP
+  // .abdbank. `exportToFile` delega en `buildSyxFile`, que elige el perfil de
+  // cada slot y usa el mismo `buildKorgProgramDumpFrame` que el sintetizador.
+  const result = await exportToFile(bank, patches, 'syx');
   if (result.success) { toast(`Exported: ${result.filename}`, 'success'); recordExport(); }
   else toast(result.error, 'error');
 }
@@ -2439,13 +2494,18 @@ async function handleExportLibrary() {
     for (const bank of allBanks) {
       const patches = await getPatchesForBank(bank.id);
       const contract = getModelContract(bank.modelId);
-      const exportPatches = patches.map(p => ({
-        ...p,
-        rawData: p.rawData instanceof Uint8Array ? p.rawData : new Uint8Array(p.rawData),
-        modelId: bank.modelId,
-        bankCapacity: contract?.bankCapacity || 32,
-        manufacturer: bank.manufacturer || contract?.manufacturer || ''
-      }));
+      const exportPatches = patches.map(p => {
+        const identity = resolveSlotIdentity(p, bank, p.rawData);
+        return {
+          ...p,
+          rawData: p.rawData instanceof Uint8Array ? p.rawData : new Uint8Array(p.rawData),
+          // La identidad es la del slot: un banco MS2000 puede contener slots microKORG.
+          modelId: identity.modelId ?? p.modelId ?? bank.modelId,
+          profile: identity.profile ?? p.profile ?? null,
+          bankCapacity: contract?.bankCapacity || 32,
+          manufacturer: bank.manufacturer || contract?.manufacturer || ''
+        };
+      });
       banksData.push({ bank, patches: exportPatches });
     }
     if (banksData.length === 0) { toast('No banks to export', 'error'); return; }

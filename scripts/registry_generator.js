@@ -8,41 +8,43 @@
  * - schemas/parameter-registry.data.json
  */
 
-import fs from 'fs';
-import path from 'path';
-import { loadAndValidateSchema, generateSysexOffsetMap, generateCcMap, __dirname } from './registry_core.js';
+import fs from "fs";
+import path from "path";
+import { loadAndValidateSchema, generateSysexOffsetMap, generateCcMap, __dirname } from "./registry_core.js";
 
-const ROOT = path.resolve(__dirname, '..');
-const SCHEMA_PATH = path.join(ROOT, 'schemas', 'parameters-spec.schema.v1.json');
-const OUTPUT_CPP_H = path.join(ROOT, 'Source', 'State', 'ParameterRegistry.gen.h');
-const OUTPUT_CPP_CPP = path.join(ROOT, 'Source', 'State', 'ParameterRegistry.gen.cpp');
-const OUTPUT_JS = path.join(ROOT, 'WebUI', 'src', 'contracts', 'registry.gen.js');
-const OUTPUT_DATA = path.join(ROOT, 'schemas', 'parameter-registry.data.json');
+const ROOT = path.resolve(__dirname, "..");
+const SCHEMA_PATH = path.join("..", "ABDShared", "Contracts", "korg_ms2000_parameter_spec.json");
+const OUTPUT_CPP_H = path.join(ROOT, "Source", "State", "ParameterRegistry.gen.h");
+const OUTPUT_CPP_CPP = path.join(ROOT, "Source", "State", "ParameterRegistry.gen.cpp");
+const OUTPUT_JS = path.join(ROOT, "WebUI", "src", "contracts", "registry.gen.js");
+const OUTPUT_DATA = path.join(ROOT, "schemas", "parameter-registry.data.json");
 
 // Ensure output directories exist
-[path.dirname(OUTPUT_CPP_H), path.dirname(OUTPUT_JS), path.dirname(OUTPUT_DATA)].forEach(dir => {
+[path.dirname(OUTPUT_CPP_H), path.dirname(OUTPUT_JS), path.dirname(OUTPUT_DATA)].forEach((dir) => {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 });
 
 // --- Load & Validate ---
 const { valid, schema, errors } = loadAndValidateSchema(SCHEMA_PATH);
 if (!valid) {
-  console.error('❌ Schema validation failed:');
-  errors.forEach(e => console.error('  -', e));
+  console.error("❌ Schema validation failed:");
+  errors.forEach((e) => console.error("  -", e));
   process.exit(1);
 }
 
-console.log('✅ Schema validation passed');
+console.log("✅ Schema validation passed");
 console.log(`   Parameters: ${schema.parameters.length}`);
 console.log(`   Schema version: ${schema.schemaVersion}`);
 
 // --- Compute derived data ---
 const sysexOffsetMap = generateSysexOffsetMap(schema);
 const ccMap = generateCcMap(schema);
-const sysexParams = schema.parameters.filter(p => p.sysex);
-const ccParams = schema.parameters.filter(p => p.cc !== null && p.cc !== undefined);
+const sysexParams = schema.parameters.filter((p) => p.sysex);
+const ccParams = schema.parameters.filter((p) => p.cc !== null && p.cc !== undefined);
 
-console.log(`   Sysex parameters: ${sysexParams.length}${sysexParams.length > 0 ? ` (offsets 0-${sysexParams.length - 1})` : ''}`);
+console.log(
+  `   Sysex parameters: ${sysexParams.length}${sysexParams.length > 0 ? ` (offsets 0-${sysexParams.length - 1})` : ""}`,
+);
 console.log(`   CC parameters: ${ccParams.length}`);
 
 // --- Generate C++ Header ---
@@ -63,25 +65,25 @@ constexpr uint32_t kParameterCount = ${schema.parameters.length};
 constexpr uint32_t kSysexParameterCount = ${sysexParams.length};
 
 // Parameter IDs (stable — never change these)
-${schema.parameters.map((p, i) => `constexpr const char* kParam_${p.id} = "${p.id}";`).join('\n')}
+${schema.parameters.map((p, i) => `constexpr const char* kParam_${p.id} = "${p.id}";`).join("\n")}
 
 // Parameter lookup by index
 inline const char* getParamId(uint32_t index) {
     static constexpr const char* ids[] = {
-${schema.parameters.map((p, i) => `        "${p.id}"${i < schema.parameters.length - 1 ? ',' : ''}`).join('\n')}
+${schema.parameters.map((p, i) => `        "${p.id}"${i < schema.parameters.length - 1 ? "," : ""}`).join("\n")}
     };
     return (index < kParameterCount) ? ids[index] : nullptr;
 }
 
 // Sysex offset lookup (only for parameters with sysex=true)
 inline int getSysexOffset(const char* paramId) {
-${sysexParams.map(p => `    if (strcmp(paramId, "${p.id}") == 0) return ${sysexOffsetMap.get(p.id)};`).join('\n')}
+${sysexParams.map((p) => `    if (strcmp(paramId, "${p.id}") == 0) return ${sysexOffsetMap.get(p.id)};`).join("\n")}
     return -1;
 }
 
 // CC lookup
 inline int getCC(const char* paramId) {
-${ccParams.map(p => `    if (strcmp(paramId, "${p.id}") == 0) return ${p.cc};`).join('\n')}
+${ccParams.map((p) => `    if (strcmp(paramId, "${p.id}") == 0) return ${p.cc};`).join("\n")}
     return -1;
 }
 
@@ -100,34 +102,41 @@ struct ParamInfo {
 };
 
 inline const ParamInfo* getParamInfo(const char* paramId) {
-${schema.parameters.map(p => {
+${schema.parameters
+  .map((p) => {
     const typeMap = { continuous: 0, integer: 1, choice: 2, boolean: 3 };
-    const choiceCount = p.type === 'choice' ? p.choices.length : 0;
+    const choiceCount = p.type === "choice" ? p.choices.length : 0;
     return `    if (strcmp(paramId, "${p.id}") == 0) {
         static constexpr ParamInfo info = {
             "${p.id}", "${p.name.replace(/"/g, '\\"')}", "${p.group}",
             ${p.cc !== null && p.cc !== undefined ? p.cc : -1},
-            ${p.min}, ${p.max}, ${typeof p.default === 'boolean' ? (p.default ? 1.0 : 0.0) : p.default},
-            ${typeMap[p.type]}, ${choiceCount}, ${p.sysex ? 'true' : 'false'}
+            ${p.min}, ${p.max}, ${typeof p.default === "boolean" ? (p.default ? 1.0 : 0.0) : p.default},
+            ${typeMap[p.type]}, ${choiceCount}, ${p.sysex ? "true" : "false"}
         };
         return &info;
     }`;
-}).join('\n')}
+  })
+  .join("\n")}
     return nullptr;
 }
 
 // Choice labels (for choice-type parameters)
 inline const char* getChoiceLabel(const char* paramId, uint32_t index) {
-${schema.parameters.filter(p => p.type === 'choice').map(p => `    if (strcmp(paramId, "${p.id}") == 0) {
-        static constexpr const char* labels[] = { ${p.choices.map(c => `"${c.replace(/"/g, '\\"')}"`).join(', ')} };
+${schema.parameters
+  .filter((p) => p.type === "choice")
+  .map(
+    (p) => `    if (strcmp(paramId, "${p.id}") == 0) {
+        static constexpr const char* labels[] = { ${p.choices.map((c) => `"${c.replace(/"/g, '\\"')}"`).join(", ")} };
         return (index < ${p.choices.length}) ? labels[index] : nullptr;
-    }`).join('\n')}
+    }`,
+  )
+  .join("\n")}
     return nullptr;
 }
 
 // All parameter IDs as array (for iteration)
 inline std::array<const char*, ${schema.parameters.length}> getAllParamIds() {
-    return { ${schema.parameters.map(p => `"${p.id}"`).join(', ')} };
+    return { ${schema.parameters.map((p) => `"${p.id}"`).join(", ")} };
 }
 
 } // namespace ABD::BankManager::ParameterRegistry
@@ -147,7 +156,7 @@ const cppImpl = `// GENERATED FILE — DO NOT EDIT
 namespace ABD::BankManager::ParameterRegistry {
 
 // Definitions for constexpr string pointers
-${schema.parameters.map(p => `constexpr const char* kParam_${p.id};`).join('\n')}
+${schema.parameters.map((p) => `constexpr const char* kParam_${p.id};`).join("\n")}
 
 } // namespace ABD::BankManager::ParameterRegistry
 `;
@@ -166,19 +175,23 @@ export const PARAMETER_REGISTRY = {
   sysexParameterCount: ${sysexParams.length},
 
   parameters: [
-${schema.parameters.map((p, i) => `    {
+${schema.parameters
+  .map(
+    (p, i) => `    {
       id: "${p.id}",
       name: "${p.name.replace(/"/g, '\\"')}",
       group: "${p.group}",
-      cc: ${p.cc !== null && p.cc !== undefined ? p.cc : 'null'},
+      cc: ${p.cc !== null && p.cc !== undefined ? p.cc : "null"},
       min: ${p.min},
       max: ${p.max},
-      default: ${typeof p.default === 'boolean' ? (p.default ? 'true' : 'false') : p.default},
+      default: ${typeof p.default === "boolean" ? (p.default ? "true" : "false") : p.default},
       type: "${p.type}",
-      choices: ${p.type === 'choice' ? JSON.stringify(p.choices) : 'null'},
+      choices: ${p.type === "choice" ? JSON.stringify(p.choices) : "null"},
       sysex: ${p.sysex},
-      description: "${(p.description || '').replace(/"/g, '\\"')}"
-    }${i < schema.parameters.length - 1 ? ',' : ''}`).join('\n')}
+      description: "${(p.description || "").replace(/"/g, '\\"')}"
+    }${i < schema.parameters.length - 1 ? "," : ""}`,
+  )
+  .join("\n")}
   ],
 
   // Lookup maps (computed once)
@@ -210,7 +223,7 @@ const dataJson = {
   parameterCount: schema.parameters.length,
   sysexParameterCount: sysexParams.length,
   ccParameterCount: ccParams.length,
-  parameters: schema.parameters.map(p => ({
+  parameters: schema.parameters.map((p) => ({
     id: p.id,
     name: p.name,
     group: p.group,
@@ -222,11 +235,11 @@ const dataJson = {
     choices: p.choices || null,
     sysex: p.sysex,
     sysexOffset: p.sysex ? sysexOffsetMap.get(p.id) : null,
-    description: p.description || ''
-  }))
+    description: p.description || "",
+  })),
 };
 
 fs.writeFileSync(OUTPUT_DATA, JSON.stringify(dataJson, null, 2));
 console.log(`✅ Generated: ${path.relative(ROOT, OUTPUT_DATA)}`);
 
-console.log('\n🎉 Registry generation complete!');
+console.log("\n🎉 Registry generation complete!");

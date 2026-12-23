@@ -5,11 +5,17 @@
  * Uses SysExParser for intelligent .syx identification
  */
 
-import JSZip from 'jszip';
-import { getContractForSysex, identifyManufacturer, splitSysExMessages } from './sysexParser.js';
-import { getModelContract, getHardwareIds } from '../contracts/modelContracts.js';
-import { generatePatchName } from './patchNaming.js';
-import { calculateFingerprint } from './fingerprint.js';
+import JSZip from "jszip";
+import { getContractForSysex, identifyManufacturer, splitSysExMessages } from "./sysexParser.js";
+import { getModelContract, getHardwareIds } from "../contracts/modelContracts.js";
+import { generatePatchName } from "./patchNaming.js";
+import { calculateFingerprint } from "./fingerprint.js";
+import {
+  decodeKorgBulkProgramFrames,
+  decodeKorgProgramFrame,
+  isKorgModelId,
+  resolveSlotIdentity,
+} from "./slotProfiles.js";
 
 const MAX_ZIP_SIZE = 50 * 1024 * 1024;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -20,43 +26,45 @@ const MAX_BANKS_PER_LIBRARY = 64;
 const MAX_SYSEX_SIZE = 1 * 1024 * 1024;
 
 function getFileSize(file) {
-  return typeof file?.size === 'number' ? file.size : null;
+  return typeof file?.size === "number" ? file.size : null;
 }
 
 function isSafePath(targetPath) {
-  if (typeof targetPath !== 'string' || targetPath.length === 0) return false;
-  const normalized = targetPath.replace(/\\/g, '/');
-  return !normalized.startsWith('/')
-    && !/^[A-Za-z]:\//.test(normalized)
-    && !normalized.split('/').includes('..');
+  if (typeof targetPath !== "string" || targetPath.length === 0) return false;
+  const normalized = targetPath.replace(/\\/g, "/");
+  return !normalized.startsWith("/") && !/^[A-Za-z]:\//.test(normalized) && !normalized.split("/").includes("..");
 }
 
-function sanitizeString(value, fallback = '') {
-  if (typeof value !== 'string') return fallback;
-  return [...value].filter(character => {
-    const code = character.charCodeAt(0);
-    return code > 0x1f && code !== 0x7f;
-  }).join('').trim();
+function sanitizeString(value, fallback = "") {
+  if (typeof value !== "string") return fallback;
+  return [...value]
+    .filter((character) => {
+      const code = character.charCodeAt(0);
+      return code > 0x1f && code !== 0x7f;
+    })
+    .join("")
+    .trim();
 }
 
 /**
  * Import a file — detects format by extension and content
  */
 export async function importFile(file) {
-  const ext = file.name.split('.').pop().toLowerCase();
+  const ext = file.name.split(".").pop().toLowerCase();
 
-  if (getFileSize(file) !== null && getFileSize(file) > MAX_FILE_SIZE && ext !== 'abdbank' && ext !== 'abdlibrary') {
+  if (getFileSize(file) !== null && getFileSize(file) > MAX_FILE_SIZE && ext !== "abdbank" && ext !== "abdlibrary") {
     return { success: false, error: `File too large: máximo ${MAX_FILE_SIZE / 1024 / 1024} MB` };
   }
 
   switch (ext) {
-    case 'abdbank':
+    case "abdbank":
       return await importAbdbank(file);
-    case 'abdlibrary':
+    case "abdlibrary":
       return await importLibrary(file);
-    case 'json':
+    case "json":
       return await importJson(file);
-    case 'syx':
+    case "syx":
+    case "d50":
       return await importSyx(file);
     default:
       return { success: false, error: `Formato no soportado: .${ext}` };
@@ -74,23 +82,23 @@ async function readAbdzip(file, expectedFormats) {
   }
 
   const zip = await JSZip.loadAsync(data);
-  const manifestFile = zip.file('manifest.json');
+  const manifestFile = zip.file("manifest.json");
   if (!manifestFile) {
-    return { error: 'Invalid file: falta manifest.json' };
+    return { error: "Invalid file: falta manifest.json" };
   }
 
-  const manifestText = await manifestFile.async('string');
+  const manifestText = await manifestFile.async("string");
   const manifest = JSON.parse(manifestText);
 
   if (!Number.isInteger(manifest.version) || !expectedFormats.includes(manifest.format)) {
-    return { error: 'manifest.json tiene formato incorrecto' };
+    return { error: "manifest.json tiene formato incorrecto" };
   }
 
-  if (manifest.format === 'abdbank' && manifest.version !== 2 && manifest.version !== 3) {
-    return { error: '.abdbank version not supported' };
+  if (manifest.format === "abdbank" && ![1, 2, 3].includes(manifest.version)) {
+    return { error: ".abdbank version not supported" };
   }
-  if (manifest.format === 'abdlibrary' && manifest.version !== 1) {
-    return { error: '.abdlibrary version not supported' };
+  if (manifest.format === "abdlibrary" && manifest.version !== 1) {
+    return { error: ".abdlibrary version not supported" };
   }
 
   return { zip, manifest };
@@ -106,13 +114,13 @@ async function parseBankEntry(zip, entry, sourceName) {
   let imageUrl = null;
   if (mb.imageUrl && isSafePath(mb.imageUrl) && zip.file(mb.imageUrl)) {
     const imgFile = zip.file(mb.imageUrl);
-    const imgBuffer = await imgFile.async('arraybuffer');
+    const imgBuffer = await imgFile.async("arraybuffer");
     if (imgBuffer.byteLength <= MAX_IMAGE_SIZE) {
-      const extension = mb.imageUrl.split('.').pop().toLowerCase();
-      const mime = extension === 'jpg' || extension === 'jpeg' ? 'image/jpeg'
-        : extension === 'png' ? 'image/png' : 'image/webp';
+      const extension = mb.imageUrl.split(".").pop().toLowerCase();
+      const mime =
+        extension === "jpg" || extension === "jpeg" ? "image/jpeg" : extension === "png" ? "image/png" : "image/webp";
       const bytes = new Uint8Array(imgBuffer);
-      let binary = '';
+      let binary = "";
       for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
       const base64 = btoa(binary);
       imageUrl = `data:${mime};base64,${base64}`;
@@ -122,10 +130,10 @@ async function parseBankEntry(zip, entry, sourceName) {
   const modelId = sanitizeString(mb.modelId);
   const bank = {
     id: mb.id || crypto.randomUUID(),
-    name: sanitizeString(mb.name, 'Untitled'),
+    name: sanitizeString(mb.name, "Untitled"),
     modelId,
-    hardwareIds: Array.isArray(mb.hardwareIds) ? mb.hardwareIds : (modelId ? getHardwareIds(modelId) : []),
-    manufacturer: sanitizeString(mb.manufacturer, 'Unknown'),
+    hardwareIds: Array.isArray(mb.hardwareIds) ? mb.hardwareIds : modelId ? getHardwareIds(modelId) : [],
+    manufacturer: sanitizeString(mb.manufacturer, "Unknown"),
     isFactory: mb.isFactory || false,
     isLocked: mb.isLocked || false,
     includeInBundle: mb.includeInBundle ?? mb.isFactory ?? false,
@@ -135,11 +143,11 @@ async function parseBankEntry(zip, entry, sourceName) {
     description: sanitizeString(mb.description),
     bankAuthor: sanitizeString(mb.bankAuthor),
     license: sanitizeString(mb.license),
-    tags: Array.isArray(mb.tags) ? mb.tags.map(tag => sanitizeString(tag)).filter(Boolean) : [],
+    tags: Array.isArray(mb.tags) ? mb.tags.map((tag) => sanitizeString(tag)).filter(Boolean) : [],
     bankNotes: sanitizeString(mb.bankNotes),
     firmwareCompat: sanitizeString(mb.firmwareCompat),
     knownIssues: sanitizeString(mb.knownIssues),
-    creationDate: mb.creationDate || new Date().toISOString()
+    creationDate: mb.creationDate || new Date().toISOString(),
   };
 
   const patchEntries = Array.isArray(entry.patches) ? entry.patches : [];
@@ -155,29 +163,36 @@ async function parseBankEntry(zip, entry, sourceName) {
       console.warn(`[Import] Patch blob missing: ${patchEntry.rawDataFile}`);
       continue;
     }
-    const rawDataBuffer = await rawDataFile.async('arraybuffer');
+    const rawDataBuffer = await rawDataFile.async("arraybuffer");
     if (rawDataBuffer.byteLength > MAX_PATCH_SIZE) {
       console.warn(`[Import] Patch blob too large: ${patchEntry.rawDataFile}`);
       continue;
     }
     const rawData = new Uint8Array(rawDataBuffer);
-    const contract = getModelContract(bank.modelId);
+    const identity = resolveSlotIdentity({ modelId: patchEntry.modelId, profile: patchEntry.profile }, bank, rawData);
+    const contract = getModelContract(identity.modelId) || getModelContract(bank.modelId);
 
     patches.push({
       id: crypto.randomUUID(),
       index: patchEntry.index,
       name: sanitizeString(patchEntry.name) || generatePatchName(contract, patchEntry.index),
-      category: sanitizeString(patchEntry.category, 'Other'),
+      category: sanitizeString(patchEntry.category, "Other"),
       author: sanitizeString(patchEntry.author),
-      tags: Array.isArray(patchEntry.tags) ? patchEntry.tags.map(tag => sanitizeString(tag)).filter(Boolean) : [],
+      tags: Array.isArray(patchEntry.tags) ? patchEntry.tags.map((tag) => sanitizeString(tag)).filter(Boolean) : [],
       notes: sanitizeString(patchEntry.notes),
       rawData,
-      hardwareIds: Array.isArray(patchEntry.hardwareIds) ? patchEntry.hardwareIds : bank.hardwareIds,
+      modelId: identity.modelId,
+      profile: identity.profile,
+      hardwareIds: Array.isArray(patchEntry.hardwareIds)
+        ? patchEntry.hardwareIds
+        : identity.modelId
+          ? getHardwareIds(identity.modelId)
+          : bank.hardwareIds,
       parameters: patchEntry.parameters || {},
-      fingerprint: patchEntry.fingerprint || await calculateFingerprint(rawData, contract),
+      fingerprint: patchEntry.fingerprint || (await calculateFingerprint(rawData, contract)),
       isFavorite: patchEntry.isFavorite || false,
       rating: patchEntry.rating || 0,
-      versionNumber: patchEntry.versionNumber || 1
+      versionNumber: patchEntry.versionNumber || 1,
     });
   }
 
@@ -193,7 +208,7 @@ async function parseBankEntry(zip, entry, sourceName) {
  */
 async function importAbdbank(file) {
   try {
-    const { zip, manifest } = await readAbdzip(file, ['abdbank']);
+    const { zip, manifest } = await readAbdzip(file, ["abdbank"]);
     if (!zip) return { success: false, error: manifest };
 
     // Multi-banco v3 (retrocompat — el formato de librería ahora es .abdlibrary)
@@ -225,7 +240,7 @@ async function importAbdbank(file) {
  */
 async function importLibrary(file) {
   try {
-    const { zip, manifest } = await readAbdzip(file, ['abdlibrary']);
+    const { zip, manifest } = await readAbdzip(file, ["abdlibrary"]);
     if (!zip) return { success: false, error: manifest };
 
     if (!Array.isArray(manifest.banks) || manifest.banks.length > MAX_BANKS_PER_LIBRARY) {
@@ -258,47 +273,53 @@ async function importJson(file) {
     const text = await file.text();
     const data = JSON.parse(text);
 
-    const modelId = data.modelId || data.bank?.modelId || 'unknown';
+    const modelId = data.modelId || data.bank?.modelId || "unknown";
     const bank = {
       id: data.id || data.bank?.id || crypto.randomUUID(),
-      name: sanitizeString(data.name || data.bank?.name || file.name.replace('.json', ''), 'Untitled'),
+      name: sanitizeString(data.name || data.bank?.name || file.name.replace(".json", ""), "Untitled"),
       modelId,
-      hardwareIds: data.hardwareIds || data.bank?.hardwareIds || (modelId !== 'unknown' ? getHardwareIds(modelId) : []),
-      manufacturer: data.manufacturer || data.bank?.manufacturer || 'Unknown',
+      hardwareIds: data.hardwareIds || data.bank?.hardwareIds || (modelId !== "unknown" ? getHardwareIds(modelId) : []),
+      manufacturer: data.manufacturer || data.bank?.manufacturer || "Unknown",
       isFactory: false,
       source: file.name,
-      creationDate: new Date().toISOString()
+      creationDate: new Date().toISOString(),
     };
 
     const rawPatches = data.patches || data;
     if (!Array.isArray(rawPatches)) {
-      return { success: false, error: 'JSON no contiene array de patches' };
+      return { success: false, error: "JSON no contiene array de patches" };
     }
     if (rawPatches.length > MAX_PATCHES_PER_BANK) {
       return { success: false, error: `Too many patches: máximo ${MAX_PATCHES_PER_BANK}` };
     }
 
-    const contract = getModelContract(modelId);
-    const patches = await Promise.all(rawPatches.map(async (p, i) => {
-      const rawData = p.rawData ? new Uint8Array(p.rawData) : new Uint8Array(0);
-      if (rawData.byteLength > MAX_PATCH_SIZE) throw new Error(`Patch too large at index ${i}`);
-      return {
-        id: crypto.randomUUID(),
-        index: p.index ?? i,
-        name: sanitizeString(p.name) || generatePatchName(contract, p.index ?? i),
-        category: sanitizeString(p.category, 'Other'),
-        author: sanitizeString(p.author),
-        tags: Array.isArray(p.tags) ? p.tags.map(tag => sanitizeString(tag)).filter(Boolean) : [],
-        notes: sanitizeString(p.notes),
-        rawData,
-        hardwareIds: p.hardwareIds || bank.hardwareIds,
-        parameters: p.parameters || {},
-        fingerprint: p.fingerprint || await calculateFingerprint(rawData, contract),
-        isFavorite: p.isFavorite || false,
-        rating: p.rating || 0,
-        versionNumber: p.versionNumber || 1
-      };
-    }));
+    const bankContract = getModelContract(modelId);
+    const patches = await Promise.all(
+      rawPatches.map(async (p, i) => {
+        const rawData = p.rawData ? new Uint8Array(p.rawData) : new Uint8Array(0);
+        if (rawData.byteLength > MAX_PATCH_SIZE) throw new Error(`Patch too large at index ${i}`);
+        const identity = resolveSlotIdentity(p, bank, rawData);
+        const contract = getModelContract(identity.modelId) || bankContract;
+        return {
+          id: crypto.randomUUID(),
+          index: p.index ?? i,
+          name: sanitizeString(p.name) || generatePatchName(contract, p.index ?? i),
+          category: sanitizeString(p.category, "Other"),
+          author: sanitizeString(p.author),
+          tags: Array.isArray(p.tags) ? p.tags.map((tag) => sanitizeString(tag)).filter(Boolean) : [],
+          notes: sanitizeString(p.notes),
+          rawData,
+          modelId: identity.modelId,
+          profile: identity.profile,
+          hardwareIds: p.hardwareIds || (identity.modelId ? getHardwareIds(identity.modelId) : bank.hardwareIds),
+          parameters: p.parameters || {},
+          fingerprint: p.fingerprint || (await calculateFingerprint(rawData, contract)),
+          isFavorite: p.isFavorite || false,
+          rating: p.rating || 0,
+          versionNumber: p.versionNumber || 1,
+        };
+      }),
+    );
 
     return { success: true, bank, patches, warnings: [] };
   } catch (e) {
@@ -321,26 +342,97 @@ async function importSyx(file) {
 
     const messages = splitSysExMessages(raw);
     if (messages.length === 0) {
-      return { success: false, error: 'No valid SysEx messages found (F0...F7)' };
+      return { success: false, error: "No valid SysEx messages found (F0...F7)" };
     }
 
-    // Parse each message using contracts
+    // Parse multi-frame addressed DT1 dumps (e.g. Roland D-50 banks) via parseDumpResponse(raw) first.
     const parsed = [];
     const warnings = [];
     const modelCounts = new Map();
+    const firstMatch = getContractForSysex(messages[0]);
+    if (
+      messages.length > 1 &&
+      firstMatch?.contract &&
+      !firstMatch.contract.parsePatchSysEx?.(messages[0]) &&
+      typeof firstMatch.contract.parseDumpResponse === "function"
+    ) {
+      const bulkStream = firstMatch.contract.parseDumpResponse(raw) || [];
+      for (const br of bulkStream) {
+        const patchName = firstMatch.contract.extractPatchName?.(br.rawData) || null;
+        modelCounts.set(firstMatch.contract.modelId, (modelCounts.get(firstMatch.contract.modelId) || 0) + 1);
+        parsed.push({
+          contract: firstMatch.contract,
+          rawData: br.rawData,
+          patchName,
+          confidence: firstMatch.confidence,
+          manufacturer: firstMatch.contract.manufacturer,
+          modelId: firstMatch.contract.modelId,
+          slot: br.slot,
+        });
+      }
+    }
 
-    for (const msg of messages) {
+    for (const msg of parsed.length > 0 ? [] : messages) {
       if (msg.byteLength > MAX_SYSEX_SIZE) {
         warnings.push(`Mensaje SysEx demasiado grande (${msg.length} bytes), ignorado`);
         continue;
       }
       const result = getContractForSysex(msg);
       if (!result) {
-        warnings.push(`SysEx message with no known contract (${msg.length} bytes, manufacturer 0x${msg[1]?.toString(16)})`);
+        warnings.push(
+          `SysEx message with no known contract (${msg.length} bytes, manufacturer 0x${msg[1]?.toString(16)})`,
+        );
         continue;
       }
 
       const { contract, confidence } = result;
+
+      // Korg uses the factoryPresets 7→8 codec for 0x58/0x71 program dumps;
+      // the generated contract now uses the same MSB order.
+      if (isKorgModelId(contract.modelId) && msg[4] === 0x4c) {
+        const bulk = decodeKorgBulkProgramFrames(msg);
+        if (bulk.length === 0) {
+          warnings.push(`Invalid Korg bank frame (${msg.length} bytes), ignored`);
+          continue;
+        }
+        for (const program of bulk) {
+          const identity = resolveSlotIdentity({ modelId: contract.modelId }, null, program.rawData);
+          const patchName = contract.extractPatchName?.(program.rawData) || null;
+          modelCounts.set(identity.modelId, (modelCounts.get(identity.modelId) || 0) + 1);
+          parsed.push({
+            contract,
+            rawData: program.rawData,
+            patchName,
+            confidence,
+            manufacturer: contract.manufacturer,
+            modelId: identity.modelId,
+            profile: identity.profile,
+            slot: program.slot,
+          });
+        }
+        continue;
+      }
+
+      if (isKorgModelId(contract.modelId) && msg[4] === 0x40) {
+        const rawData = decodeKorgProgramFrame(msg);
+        if (!rawData) {
+          warnings.push(`Invalid Korg program frame (${msg.length} bytes), ignored`);
+          continue;
+        }
+        const identity = resolveSlotIdentity({ modelId: contract.modelId }, null, rawData);
+        const patchName = contract.extractPatchName?.(rawData) || null;
+        modelCounts.set(identity.modelId, (modelCounts.get(identity.modelId) || 0) + 1);
+        parsed.push({
+          contract,
+          rawData,
+          patchName,
+          confidence,
+          manufacturer: contract.manufacturer,
+          modelId: identity.modelId,
+          profile: identity.profile,
+        });
+        continue;
+      }
 
       // Try single voice first, then bulk dump (e.g. DX7 32-voice bulk)
       const singleResult = contract.parsePatchSysEx?.(msg);
@@ -348,76 +440,103 @@ async function importSyx(file) {
         const rawData = singleResult.rawData;
         const patchName = contract.extractPatchName?.(rawData) || null;
         modelCounts.set(contract.modelId, (modelCounts.get(contract.modelId) || 0) + 1);
-        parsed.push({ contract, rawData, patchName, confidence, manufacturer: contract.manufacturer, modelId: contract.modelId });
+        parsed.push({
+          contract,
+          rawData,
+          patchName,
+          confidence,
+          manufacturer: contract.manufacturer,
+          modelId: contract.modelId,
+        });
       } else {
         const bulkResults = contract.parseDumpResponse?.(msg) || [];
         for (const br of bulkResults) {
           const patchName = contract.extractPatchName?.(br.rawData) || null;
           modelCounts.set(contract.modelId, (modelCounts.get(contract.modelId) || 0) + 1);
-          parsed.push({ contract, rawData: br.rawData, patchName, confidence, manufacturer: contract.manufacturer, modelId: contract.modelId, slot: br.slot });
+          parsed.push({
+            contract,
+            rawData: br.rawData,
+            patchName,
+            confidence,
+            manufacturer: contract.manufacturer,
+            modelId: contract.modelId,
+            slot: br.slot,
+          });
         }
       }
     }
 
     if (parsed.length === 0) {
-      return { success: false, error: 'No valid patches found in SysEx file' };
+      return { success: false, error: "No valid patches found in SysEx file" };
     }
 
     // Determine primary model (most frequent)
     let primaryModel = null;
     let maxCount = 0;
     for (const [modelId, count] of modelCounts) {
-      if (count > maxCount) { maxCount = count; primaryModel = modelId; }
+      if (count > maxCount) {
+        maxCount = count;
+        primaryModel = modelId;
+      }
     }
     const primaryContract = primaryModel ? getModelContract(primaryModel) : null;
 
     const bank = {
       id: crypto.randomUUID(),
-      name: primaryContract?.displayName || file.name.replace('.syx', ''),
-      modelId: primaryModel || 'unknown',
+      name: primaryContract?.displayName || file.name.replace(".syx", ""),
+      modelId: primaryModel || "unknown",
       hardwareIds: primaryModel ? getHardwareIds(primaryModel) : [],
-      manufacturer: primaryContract?.manufacturer || identifyManufacturer(raw)?.manufacturer || 'Unknown',
+      manufacturer: primaryContract?.manufacturer || identifyManufacturer(raw)?.manufacturer || "Unknown",
       isFactory: false,
       source: file.name,
-      creationDate: new Date().toISOString()
+      creationDate: new Date().toISOString(),
     };
 
     const patches = [];
     let unnamedCount = 0;
 
     for (const [idx, entry] of parsed.entries()) {
-      const name = entry.patchName || generatePatchName(entry.contract, idx);
+      const rawData = entry.rawData || new Uint8Array(0);
+      const slot = entry.slot ?? idx;
+      const identity = resolveSlotIdentity({ modelId: entry.modelId, profile: entry.profile }, bank, rawData);
+      const slotContract = getModelContract(identity.modelId) || entry.contract;
+      const name = entry.patchName || generatePatchName(slotContract, slot);
       if (!entry.patchName) unnamedCount++;
 
       patches.push({
         id: crypto.randomUUID(),
-        index: idx,
+        index: slot,
         name,
-        category: 'Other',
-        rawData: entry.rawData || new Uint8Array(0),
-        hardwareIds: getHardwareIds(entry.modelId),
+        category: "Other",
+        rawData,
+        modelId: identity.modelId,
+        profile: identity.profile,
+        hardwareIds: identity.modelId ? getHardwareIds(identity.modelId) : getHardwareIds(entry.modelId),
         parameters: {},
-        fingerprint: await calculateFingerprint(entry.rawData || new Uint8Array(0), entry.contract),
+        fingerprint: await calculateFingerprint(rawData, slotContract),
         isFavorite: false,
         versionNumber: 1,
         _sysexInfo: {
           manufacturer: entry.manufacturer,
-          modelId: entry.modelId,
-          model: entry.contract.displayName,
-          confidence: entry.confidence
-        }
+          modelId: identity.modelId,
+          profile: identity.profile,
+          model: slotContract.displayName,
+          confidence: entry.confidence,
+        },
       });
     }
 
     if (unnamedCount > 0) {
       warnings.push(
-        `${unnamedCount} patch(es) unnamed — a placeholder was generated. Edit them manually in the patch panel.`
+        `${unnamedCount} patch(es) unnamed — a placeholder was generated. Edit them manually in the patch panel.`,
       );
     }
 
     if (modelCounts.size > 1) {
-      const modelList = [...modelCounts.entries()].map(([m, c]) => `${m} (${c})`).join(', ');
-      warnings.push(`Multiple models detected: ${modelList}. All imported under the primary model.`);
+      const modelList = [...modelCounts.entries()].map(([m, c]) => `${m} (${c})`).join(", ");
+      warnings.push(
+        `Multiple models detected: ${modelList}. The bank keeps its primary model; each slot preserves its own modelId/profile.`,
+      );
     }
 
     return { success: true, bank, patches, warnings };

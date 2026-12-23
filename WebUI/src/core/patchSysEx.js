@@ -4,8 +4,10 @@
  * blob and the reconstructed full F0…F7 message (when the contract supports it).
  */
 
-import { getModelContract } from '../contracts/modelContracts.js';
-import { byteCount } from './hexDump.js';
+import { buildKorgProgramDumpFrame } from "../contracts/korg7to8.js";
+import { getModelContract } from "../contracts/modelContracts.js";
+import { byteCount } from "./hexDump.js";
+import { isKorgModelId, resolveSlotIdentity } from "./slotProfiles.js";
 
 function toUint8(raw) {
   if (raw instanceof Uint8Array) return raw;
@@ -16,12 +18,12 @@ function toUint8(raw) {
 }
 
 function sanitizeBaseName(name) {
-  if (!name) return '';
+  if (!name) return "";
   return Array.from(name)
-    .filter(ch => ch.charCodeAt(0) >= 0x20)
-    .join('')
-    .replace(/[\\/:*?"<>|]/g, '_')
-    .replace(/\s+/g, ' ')
+    .filter((ch) => ch.charCodeAt(0) >= 0x20)
+    .join("")
+    .replace(/[\\/:*?"<>|]/g, "_")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 60);
 }
@@ -35,25 +37,29 @@ export function buildSysExViewInfo(patch, bank) {
   const rawData = toUint8(patch?.rawData);
   if (byteCount(rawData) === 0) return null;
 
-  const contract = bank?.modelId ? getModelContract(bank.modelId) : null;
+  const identity = resolveSlotIdentity(patch, bank, rawData);
+  const contract = identity.modelId ? getModelContract(identity.modelId) : null;
   const index = patch.index ?? 0;
 
   let message = null;
-  if (contract?.buildPatchSysEx) {
-    try {
+  try {
+    if (isKorgModelId(identity.modelId)) {
+      // Bank-level contract is not enough for a mixed MS2000/microKORG bank.
+      message = buildKorgProgramDumpFrame(rawData, contract?.midi?.defaultChannel ?? 1);
+    } else if (contract?.buildPatchSysEx) {
       message = contract.buildPatchSysEx(rawData, index, contract.midi?.defaultChannel ?? 1);
-    } catch {
-      message = null;
     }
+  } catch {
+    message = null;
   }
 
-  const address = contract?.getProgramAddress ? contract.getProgramAddress(index) : '';
+  const address = contract?.getProgramAddress ? contract.getProgramAddress(index) : "";
   return {
     rawData,
     contract,
     message,
     canMessage: Boolean(message),
-    meta: `${contract?.displayName || bank?.modelId || 'Patch'} · ${address || '—'} · ${byteCount(rawData)} B`,
-    baseName: sanitizeBaseName(patch?.name) || (address ? String(address).toLowerCase() : 'patch')
+    meta: `${contract?.displayName || bank?.modelId || "Patch"} · ${address || "—"} · ${byteCount(rawData)} B`,
+    baseName: sanitizeBaseName(patch?.name) || (address ? String(address).toLowerCase() : "patch"),
   };
 }

@@ -2,25 +2,29 @@
 #
 # pre-commit hook for ABDBankManager
 #
-# Auto-formats staged C++ source files (.h, .cpp) using clang-format,
-# requiring clang-format version 18 or later.
+# Auto-formats staged files in two passes:
+#   1. C++ source files (.h, .cpp) with clang-format, requiring version 18+.
+#   2. JavaScript/TypeScript files (.js, .mjs, .cjs, .ts, .tsx) with prettier,
+#      resolved from the repository's own node_modules (`pnpm install`).
 #
-# The .clang-format file at the repository root is the single source of
-# truth for the formatting style.  This hook also validates that the
-# .clang-format file itself is parseable.
+# The .clang-format and .prettierrc.json files at the repository root are the
+# single source of truth for each style.
 #
 # To bypass the hook for a single commit, use:
 #   git commit --no-verify
 #
-# VERIFY_ONLY=1 runs in CI-check mode: scans ALL tracked .h/.cpp files (not just
-# staged ones) and reports formatting violations with --dry-run --Werror, without
-# modifying any files.  Used by the CI workflow to confirm the hook catches
-# unformatted code.
+# VERIFY_ONLY=1 runs in CI-check mode: scans ALL tracked files (not just
+# staged ones) and reports formatting violations without modifying any files.
+# Used by the CI workflow to confirm the hook catches unformatted code.
 #
 
 set -euo pipefail
 
-# ── 1. Locate clang-format ≥ 18 ─────────────────────────────────────────────
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+VERIFY_ONLY="${VERIFY_ONLY:-0}"
+
+# ── Pass 1: C++ with clang-format ≥ 18 ──────────────────────────────────────
 
 REQUIRED_MAJOR=18
 CLANG_FORMAT=""
@@ -41,9 +45,6 @@ else
     for candidate in clang-format-20 clang-format-19 clang-format-18 clang-format-17 clang-format; do
         if command -v "$candidate" &>/dev/null; then
             ver_line="$("$candidate" --version 2>&1)"
-            # Extract the major version number from output like:
-            #   "Ubuntu clang-format version 18.1.3-..."
-            #   "clang-format version 18.0.0"
             ver_major=$(echo "$ver_line" | sed -n 's/.*version \([0-9]\+\).*/\1/p')
             if [ -n "$ver_major" ] && [ "$ver_major" -ge "$REQUIRED_MAJOR" ]; then
                 CLANG_FORMAT="$candidate"
@@ -66,40 +67,61 @@ if [ -z "$CLANG_FORMAT" ]; then
     exit 1
 fi
 
-# ── 2. Validate .clang-format config ──────────────────────────────────────────
-
-if [ ! -f ".clang-format" ]; then
+if [ ! -f "$REPO_ROOT/.clang-format" ]; then
     echo "✖  .clang-format not found in the repository root."
     echo "   The formatting configuration is required for this hook."
     exit 1
 fi
 
-# Parse the config to ensure it is valid.  --dump-config writes the effective
-# configuration to stdout; if the file is invalid, clang-format exits non-zero.
 if ! "$CLANG_FORMAT" --dump-config --style=file --assume-filename=.clang-format >/dev/null 2>&1; then
     echo "✖  .clang-format contains errors or uses an unsupported option."
     echo "   Run: $CLANG_FORMAT --dump-config --style=file --assume-filename=.clang-format"
     exit 1
 fi
 
-# ── 3. Collect C++ files to check ────────────────────────────────────────────
+# ── Pass 2: JS/TS with prettier (repo-local) ────────────────────────────────
 
-# In normal (commit) mode: only staged files are formatted and re-added.
-# In VERIFY_ONLY mode (CI): all tracked .h/.cpp files are checked with
-# --dry-run --Werror, no files are modified.
+PRETTIER="$REPO_ROOT/node_modules/.bin/prettier"
 
-if [ "${VERIFY_ONLY:-0}" = "1" ]; then
-    # CI / verify-only: check every tracked C++ source file.
-    CPP_FILES=$(git ls-files '*.h' '*.cpp' || true)
-    if [ -z "$CPP_FILES" ]; then
-        echo "No C++ files found to check."
-        exit 0
-    fi
-    echo "Verify-only mode: checking all tracked .h/.cpp files..."
+if [ ! -x "$PRETTIER" ]; then
+    echo "✖  prettier not found in node_modules."
+    echo ""
+    echo "Install the repository dependencies first:"
+    echo "  pnpm install"
+    echo ""
+    echo "To bypass the hook for a single commit, use: git commit --no-verify"
+    exit 1
+fi
+
+PRETTIER_VER="$("$PRETTIER" --version 2>&1)"
+
+if [ ! -f "$REPO_ROOT/.prettierrc.json" ]; then
+    echo "✖  .prettierrc.json not found in the repository root."
+    echo "   The formatting configuration is required for this hook."
+    exit 1
+fi
+
+# PATRONES POSICIONALES, y no flags --glob: prettier NO tiene un flag --glob
+# (lo ignora con "[warn] Ignored unknown option"), y un --check sin patrones
+# chequea todo lo que prettier sabe leer, md y yml incluidos.
+#
+# LA NEGACION `!**/node_modules/**` NO ES OPCIONAL. Con un patron glob
+# prettier NO excluye node_modules (solo lo excluye al recibir un DIRECTORIO),
+# y sin esta linea el check camina el arbol entero de dependencias cada vez.
+JS_TS_PATTERNS=('**/*.js' '**/*.mjs' '**/*.cjs' '**/*.ts' '**/*.tsx' '!**/node_modules/**')
+
+# ── Verify-only mode (CI): check ALL tracked files, modify nothing ──────────
+
+if [ "$VERIFY_ONLY" = "1" ]; then
+    cd "$REPO_ROOT"
+    EXIT_CODE=0
+
+    echo "Verify-only mode: checking all tracked C++ and JS/TS files..."
     echo "Using $CLANG_FORMAT ($CLANG_FORMAT_VER)"
+    echo "Using $PRETTIER ($PRETTIER_VER)"
     echo ""
 
-    EXIT_CODE=0
+    CPP_FILES=$(git ls-files '*.h' '*.cpp' || true)
     while IFS= read -r file; do
         if [ -f "$file" ]; then
             if ! "$CLANG_FORMAT" --dry-run --Werror "$file" 2>&1; then
@@ -108,35 +130,65 @@ if [ "${VERIFY_ONLY:-0}" = "1" ]; then
         fi
     done <<< "$CPP_FILES"
 
+    if ! "$PRETTIER" --check "${JS_TS_PATTERNS[@]}"; then
+        EXIT_CODE=1
+    fi
+
     if [ "$EXIT_CODE" -ne 0 ]; then
         echo ""
-        echo "✖  Some files are not formatted according to .clang-format."
-        echo "   Run: $CLANG_FORMAT -i <file> to fix, or bash .githooks/install.sh"
+        echo "✖  Some files are not formatted according to their config."
+        echo "   Run: clang-format -i <file> / prettier --write <file>,"
+        echo "   or bash .githooks/install.sh"
         exit 1
     fi
 
-    echo "✓  All C++ files are properly formatted."
+    echo "✓  All C++ and JS/TS files are properly formatted."
     exit 0
 fi
+
+# ── Commit mode: format and re-stage staged files ───────────────────────────
 
 STAGED_CPP=$(git diff --cached --name-only --diff-filter=ACMR \
     | grep -E '\.(h|cpp)$' || true)
+STAGED_JS=$(git diff --cached --name-only --diff-filter=ACMR \
+    -- '*.js' '*.mjs' '*.cjs' '*.ts' '*.tsx' || true)
 
-if [ -z "$STAGED_CPP" ]; then
-    echo "No staged C++ files to format."
+if [ -z "$STAGED_CPP" ] && [ -z "$STAGED_JS" ]; then
+    echo "No staged C++ or JS/TS files to format."
     exit 0
 fi
 
-# ── 4. Format and re-stage ──────────────────────────────────────────────────
+cd "$REPO_ROOT"
 
-echo "Formatting staged C++ files with clang-format..."
+if [ -n "$STAGED_CPP" ]; then
+    echo "Formatting staged C++ files with clang-format..."
+    for file in $STAGED_CPP; do
+        if [ -f "$file" ]; then
+            "$CLANG_FORMAT" -i "$file"
+            git add "$file"
+            echo "  formatted: $file"
+        fi
+    done
+fi
 
-for file in $STAGED_CPP; do
-    if [ -f "$file" ]; then
-        "$CLANG_FORMAT" -i "$file"
-        git add "$file"
-        echo "  formatted: $file"
+if [ -n "$STAGED_JS" ]; then
+    echo "Formatting staged JS/TS files with prettier..."
+    EXIT_CODE=0
+    while IFS= read -r file; do
+        if [ -f "$file" ]; then
+            if ! "$PRETTIER" --write "$file"; then
+                EXIT_CODE=1
+            else
+                git add "$file"
+                echo "  formatted: $file"
+            fi
+        fi
+    done <<< "$STAGED_JS"
+    if [ "$EXIT_CODE" -ne 0 ]; then
+        echo ""
+        echo "✖  prettier failed on some staged files."
+        exit 1
     fi
-done
+fi
 
 echo "Done.  All formatted files have been re-added to the commit."
