@@ -1,11 +1,6 @@
 /**
- * ABD Bank Manager — Transporte de software (el synth que hospeda al Bank Manager).
- *
- * Devuelve la misma forma que `createMidiTransport()`: `capabilities` y los cuatro
- * verbos (`fetchPatch`, `fetchAll`, `sendPatch`, `sendBulk`), más `capture()` y `close()`.
- * Ver `DOCS/BANK_MANAGER_TRANSPORT_MODEL.md` y `core/transportCapabilities.js`.
+ * ABD Bank Manager — Software transport (host synth bridge).
  */
-
 import { bridge } from "./bridgeManager.js";
 import { bytesToBase64 } from "./hardwareMidi.js";
 import { SOFTWARE_ACTIONS, resolvePresetSystem, softwareCapabilities } from "../core/transportCapabilities.js";
@@ -13,7 +8,6 @@ import { isUnsupportedAction, subscribeSoftwareReplies } from "./softwareTranspo
 
 export { isUnsupportedAction };
 
-/** Crea el transporte respaldado por el bridge del anfitrión. */
 export function createSoftwareTransport({
   contract,
   system = null,
@@ -24,21 +18,18 @@ export function createSoftwareTransport({
 } = {}) {
   const software = softwareCapabilities(contract);
   if (!bridgeManager) throw new Error("createSoftwareTransport: no bridge available");
-  if (!software) {
+  if (!software)
     throw new Error(`createSoftwareTransport: contract '${contract?.modelId ?? "?"}' declares no software transport`);
-  }
 
   const presetSystem = resolvePresetSystem(contract, system);
   if (!presetSystem) {
     throw new Error(
-      `createSoftwareTransport: '${contract.modelId}' exposes several preset systems ` +
-        `(${software.systems.join(", ")}): pick one — a SysEx preset and a native one are not interchangeable`,
+      `createSoftwareTransport: '${contract.modelId}' exposes several preset systems (${software.systems.join(", ")}): pick one — a SysEx preset and a native one are not interchangeable`,
     );
   }
 
   const requestTimeout = timeoutMs ?? contract.dumpTimeoutMs ?? 3000;
   let sequence = 0;
-  /** @type {Map<string, { id: string, kind: string, resolve: Function, reject: Function, timer: any }>} */
   const pending = new Map();
 
   const emit = (direction, bytes, label) => {
@@ -48,7 +39,6 @@ export function createSoftwareTransport({
       console.error("[SoftwareTransport] onActivity failed:", e);
     }
   };
-
   const reportError = (error) => {
     if (typeof onError === "function") {
       try {
@@ -60,7 +50,6 @@ export function createSoftwareTransport({
     }
     console.error("[SoftwareTransport]", error.message);
   };
-
   const settle = (id, { ok, value, error }) => {
     const entry = pending.get(id);
     if (!entry) return false;
@@ -70,7 +59,6 @@ export function createSoftwareTransport({
     else entry.reject(error);
     return true;
   };
-
   const findPending = (payload, kind) => {
     const id = payload?.requestId;
     if (typeof id === "string" && pending.has(id)) return pending.get(id);
@@ -90,7 +78,6 @@ export function createSoftwareTransport({
         );
       }, requestTimeout);
       pending.set(requestId, { id: requestId, kind, resolve, reject, timer });
-
       try {
         bridgeManager.send(action, { ...data, system: presetSystem, requestId });
         if (label) emit("out", null, label);
@@ -103,20 +90,21 @@ export function createSoftwareTransport({
   };
 
   const unsubscribes = subscribeSoftwareReplies({ bridgeManager, findPending, settle, emit, reportError });
+  const fetchPatch = (slot) =>
+    registerRequest(
+      "readPreset",
+      SOFTWARE_ACTIONS.readPreset,
+      { slot: Number(slot) || 0 },
+      `Fetch slot ${Number(slot) || 0}`,
+    );
 
-  async function fetchPatch(slot, _signal) {
-    const requested = Number(slot) || 0;
-    return registerRequest("readPreset", SOFTWARE_ACTIONS.readPreset, { slot: requested }, `Fetch slot ${requested}`);
-  }
-
-  async function fetchAll(_signal) {
+  async function fetchAll() {
     try {
       const slots = await registerRequest("readBank", SOFTWARE_ACTIONS.readBank, {}, "Fetch bank");
       if (slots.length > 0) return slots;
     } catch (error) {
       if (!error.unsupportedAction) throw error;
     }
-
     const capacity = contract.bankCapacity || 128;
     const out = [];
     for (let index = 0; index < capacity; index++) out.push(await fetchPatch(index));
@@ -136,7 +124,6 @@ export function createSoftwareTransport({
       },
       `Slot ${slot} → host`,
     );
-
     if (options.confirm) return request;
     request.catch(reportError);
     return contract.interMessageDelayMs || 0;
@@ -148,7 +135,6 @@ export function createSoftwareTransport({
       payload: bytesToBase64(patch.rawData instanceof Uint8Array ? patch.rawData : new Uint8Array(patch.rawData || [])),
       name: patch.name,
     }));
-
     const request = registerRequest(
       "writeBank",
       SOFTWARE_ACTIONS.writeBank,
@@ -156,26 +142,26 @@ export function createSoftwareTransport({
       `Bank (${slots.length} presets) → host`,
     ).catch((error) => {
       if (!error.unsupportedAction) throw error;
-      if (options.confirm) {
-        return Promise.all(patches.map((patch) => sendPatch(patch, patch.slot, null, { confirm: true }))).then(() => ({
+      if (options.confirm)
+        return Promise.all(patches.map((p) => sendPatch(p, p.slot, null, { confirm: true }))).then(() => ({
           count: patches.length,
           perSlot: true,
         }));
-      }
       for (const patch of patches) sendPatch(patch, patch.slot);
       return { count: patches.length, perSlot: true };
     });
-
     if (options.confirm) return request;
     request.catch(reportError);
     return (contract.interMessageDelayMs || 50) * 2;
   }
 
-  async function capture(options = {}) {
-    const data = options.slot === undefined || options.slot === null ? {} : { slot: Number(options.slot) };
-    return registerRequest("capture", SOFTWARE_ACTIONS.capturePreset, data, "Capture from host");
-  }
-
+  const capture = (options = {}) =>
+    registerRequest(
+      "capture",
+      SOFTWARE_ACTIONS.capturePreset,
+      options.slot == null ? {} : { slot: Number(options.slot) },
+      "Capture from host",
+    );
   function close() {
     for (const unsubscribe of unsubscribes) {
       try {

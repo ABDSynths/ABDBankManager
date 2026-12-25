@@ -4,8 +4,8 @@
 
 import icons from "../ui/icons.js";
 import { MODEL_CONTRACTS, getModelContract } from "../contracts/modelContracts.js";
-import { getParameterSchema, hasParameterSchema, getModelThumbnail } from "./modelRegistry.js";
-import { spacedHex } from "./hexDump.js";
+import { getModelThumbnail } from "./modelRegistry.js";
+import { matchPatchDeep } from "./searchPatchDeep.js";
 
 const SCORE_EXACT_NAME = 0;
 const SCORE_NAME_STARTS = 1;
@@ -14,9 +14,6 @@ const SCORE_CATEGORY = 3;
 const SCORE_AUTHOR = 4;
 const SCORE_NOTES = 5;
 const SCORE_BANK_NAME = 6;
-const SCORE_HEX = 7;
-const SCORE_PARAM_NAME = 8;
-const SCORE_PARAM_VALUE = 9;
 const SCORE_MODEL = 10;
 
 export function escHtml(s) {
@@ -73,16 +70,13 @@ export function searchBanks(allBanks, q, query) {
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
-
     if (!searchableFields.includes(q)) continue;
-
     let matchField = "bank";
     if ((bank.description || "").toLowerCase().includes(q)) matchField = "description";
     else if ((bank.bankAuthor || "").toLowerCase().includes(q)) matchField = "autor";
     else if ((bank.tags || []).some((t) => t.toLowerCase().includes(q))) matchField = "tags";
     else if ((bank.bankNotes || "").toLowerCase().includes(q)) matchField = "notas";
     else if ((bank.license || "").toLowerCase().includes(q)) matchField = "licencia";
-
     const score = bankName === q ? SCORE_EXACT_NAME : bankName.startsWith(q) ? SCORE_NAME_STARTS : SCORE_BANK_NAME;
     results.push({
       type: "bank",
@@ -138,70 +132,27 @@ export function matchPatch(patch, bank, contract, q, query) {
       score,
     });
   }
-  if (patch.category && patch.category.toLowerCase().includes(q)) {
+  if (patch.category && patch.category.toLowerCase().includes(q))
     return makePatchHit(patch, bank, contract, contextStr, {
       matchField: "category",
       matchSnippet: highlightMatch(patch.category, query),
       score: SCORE_CATEGORY,
     });
-  }
-  if (patch.author && patch.author.toLowerCase().includes(q)) {
+  if (patch.author && patch.author.toLowerCase().includes(q))
     return makePatchHit(patch, bank, contract, contextStr, {
       matchField: "autor",
       matchSnippet: highlightMatch(patch.author, query),
       score: SCORE_AUTHOR,
     });
-  }
-  if (patch.notes && patch.notes.toLowerCase().includes(q)) {
+  if (patch.notes && patch.notes.toLowerCase().includes(q))
     return makePatchHit(patch, bank, contract, contextStr, {
       matchField: "notas",
       matchSnippet: highlightMatch(patch.notes, query),
       score: SCORE_NOTES,
     });
-  }
-
-  const rawData = patch.rawData instanceof Uint8Array ? patch.rawData : new Uint8Array(patch.rawData || []);
-  if (rawData.length > 0) {
-    const hexStr = spacedHex(rawData).toLowerCase();
-    if (hexStr.includes(q) || hexStr.replace(/\s/g, "").includes(q.replace(/\s/g, "").replace(/0x/g, ""))) {
-      const cleanQ = q.replace(/0x/g, "").replace(/\s/g, "");
-      const pos = hexStr.replace(/\s/g, "").indexOf(cleanQ);
-      const snippet =
-        pos >= 0
-          ? hexStr.substring(Math.max(0, pos * 3 - 6), pos * 3 + cleanQ.length * 3 + 9)
-          : hexStr.substring(0, 40) + "…";
-      return makePatchHit(patch, bank, contract, contextStr, {
-        matchField: "hex",
-        matchSnippet: `<code>${highlightMatch(snippet.trim(), query)}</code>`,
-        score: SCORE_HEX,
-      });
-    }
-  }
-
-  if (bank && hasParameterSchema(bank.modelId)) {
-    const params = getParameterSchema(bank.modelId).getTable(rawData);
-    for (const p of params) {
-      const paramName = (p.name || "").toLowerCase();
-      const paramDesc = (p.description || "").toLowerCase();
-      const paramVal = String(p.displayValue ?? p.value ?? p.rawByte ?? "").toLowerCase();
-      if (paramName.includes(q) || paramDesc.includes(q)) {
-        return makePatchHit(patch, bank, contract, contextStr, {
-          matchField: "parameter",
-          matchSnippet: `${highlightMatch(p.name, query)} = ${escHtml(String(p.displayValue ?? p.value ?? p.rawByte ?? "—"))}`,
-          score: SCORE_PARAM_NAME,
-          badge: p.name,
-        });
-      }
-      if (paramVal.includes(q)) {
-        return makePatchHit(patch, bank, contract, contextStr, {
-          matchField: "valor",
-          matchSnippet: `${escHtml(p.name)} = <mark>${highlightMatch(String(p.displayValue ?? p.value ?? p.rawByte ?? ""), query)}</mark>`,
-          score: SCORE_PARAM_VALUE,
-          badge: p.name,
-        });
-      }
-    }
-  }
-
-  return null;
+  return matchPatchDeep(patch, bank, contextStr, q, query, {
+    escHtml,
+    highlightMatch,
+    makePatchHit: (p, b, ctxStr, opts) => makePatchHit(p, b, contract, ctxStr, opts),
+  });
 }

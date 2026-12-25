@@ -18,3 +18,11 @@ dist/
 WebUI/vendor/
 WebUI/src/vendor-filesaver.mjs
 WebUI/src/vendor-jszip.mjs
+
+# Tablas compactas de esquemas de parametros hardware (1 fila por parametro)
+WebUI/src/core/deepMindParameterEnums.js
+WebUI/src/core/deepMindParameterSchema.js
+WebUI/src/core/deepMindParameterSchemaPart2.js
+WebUI/src/core/dx7ParameterSchema.js
+packages/ui/src/BankManagerModal.js
+WebUI/src/components/BankManagerModal.js

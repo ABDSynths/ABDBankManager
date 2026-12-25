@@ -1,7 +1,6 @@
 /**
  * @file unifiedStandalone.js
- * @brief Entrypoint standalone multi-modelo de ABDBankManager (Zero IndexedDB, Tree View, THEME_FAMILIES, MIDI, Notices).
- * Strictly < 195 lines. 0 #hex/rgb/hsl literals.
+ * @brief Entrypoint standalone multi-modelo de ABDBankManager.
  */
 
 import "@abdsynths/shared/styles/index.css";
@@ -9,178 +8,37 @@ import "@abdsynths/shared/styles/components/modal-dialog.css";
 import "@abdsynths/shared/components/AudioMidiSettings/audio-midi-settings.css";
 import "@abdsynths/shared/components/BankManager/unifiedBank.css";
 import "./unifiedStandalone.css";
-import { createSynthNavBar, createHardwareMidiButton } from "@abdsynths/shared/components";
 import { createGlobalSettingsModal } from "@abdsynths/shared/components/AudioMidiSettings/GlobalSettingsModal.js";
-import {
-  UnifiedBankView,
-  getUnifiedBankLabels,
-  openBankShortcutsModal,
-} from "@abdsynths/shared/components/BankManager/index.js";
+import { UnifiedBankView, getUnifiedBankLabels } from "@abdsynths/shared/components/BankManager/index.js";
 import { createWorkspaceStorageDriver } from "@abdsynths/shared/utils/BanksStorage/index.js";
 import {
   createFormatImporterRegistry,
-  encodeCoverToWebpDataUrl,
   processInbox,
-  saveBrandMeta,
-  saveModelMeta,
   scanWorkspace,
   smartImportFiles,
 } from "@abdsynths/bank-manager-workspace";
-import {
-  STANDALONE_CONTRACTS,
-  STANDALONE_MODEL_CATALOG,
-  createStandaloneUserBank,
-  deleteStandaloneUserBank,
-  exportStandalonePreset,
-  readStandaloneBankPresets,
-} from "./unifiedStandaloneCatalog.js";
-import { deleteStandalonePreset, editStandalonePreset } from "./standalonePresetEdit.js";
-import {
-  downloadStandaloneBankSource,
-  exportStandaloneBankArtifact,
-  exportStandaloneBankPortable,
-  restoreStandaloneBankFromOriginal,
-  transferStandalonePresets,
-} from "./standaloneBankExport.js";
-import { fetchStandaloneBankFromHardware, sendStandaloneBankToHardware } from "./standaloneHardwareMidi.js";
-import { openStandaloneBackupModal } from "./standaloneBackup.js";
+import { STANDALONE_CONTRACTS, STANDALONE_MODEL_CATALOG } from "./unifiedStandaloneCatalog.js";
 import {
   buildWorkspaceBanksIndex,
-  classifyStandaloneUnclassified,
   createCatalogAwareSysexDetector,
-  organizeStandaloneBanks,
   pickWorkspaceDirWithMigration,
-  promptStandaloneImport,
-  saveStandaloneProperties,
   syncWorkspaceCatalog,
 } from "./standaloneWorkspaceHelper.js";
-import { THEME_FAMILIES } from "@abdsynths/shared/components/Theme/themeCatalog.js";
 import { createStandaloneShellServices } from "./standaloneShellServices.js";
-
-const readStored = (k, fb) => {
-  try {
-    return localStorage.getItem(k) || fb;
-  } catch {
-    return fb;
-  }
-};
-const writeStored = (k, v) => {
-  try {
-    localStorage.setItem(k, v);
-  } catch {
-    /* ignore */
-  }
-};
-const applyTheme = (family, scheme) => {
-  const mode = scheme === "light" ? "light" : "dark";
-  const entry = THEME_FAMILIES.find((f) => f.family === family) || THEME_FAMILIES.find((f) => f.family === "audiolab");
-  const themeId = mode === "light" ? entry.lightId : entry.darkId;
-  document.documentElement.setAttribute("data-theme", themeId);
-  document.documentElement.style.colorScheme = mode;
-  document.body?.setAttribute("data-theme", themeId);
-  writeStored("abdbm.themeFamily", entry.family);
-  writeStored("abdbm.scheme", mode);
-  return { family: entry.family, mode, themeId };
-};
-const buildStandaloneMenus = () => [
-  {
-    name: "File",
-    nameEs: "Archivo",
-    items: [
-      { id: 11, label: "Refresh Workspace", labelEs: "Actualizar Workspace", action: "refresh", shortcut: "F5" },
-      { id: 16, label: "Backup & Restore...", labelEs: "Backup y Restauración...", action: "backup" },
-    ],
-  },
-  {
-    name: "Edit",
-    nameEs: "Edición",
-    items: [
-      { id: 13, label: "Undo", labelEs: "Deshacer", action: "undo", shortcut: "Ctrl+Z" },
-      { id: 14, label: "Redo", labelEs: "Rehacer", action: "redo", shortcut: "Ctrl+Y" },
-      { separator: true },
-      { id: 15, label: "Global Settings...", labelEs: "Ajustes Globales...", action: "settings", shortcut: "Ctrl+," },
-    ],
-  },
-  {
-    name: "Tools",
-    nameEs: "Herramientas",
-    items: [
-      {
-        id: 40,
-        label: "MIDI & SysEx Monitor...",
-        labelEs: "Monitor MIDI y SysEx...",
-        action: "midiMonitor",
-        shortcut: "Ctrl+M",
-      },
-      {
-        id: 41,
-        label: "Scan Inbox / Refresh",
-        labelEs: "Escanear Inbox / Actualizar",
-        action: "refresh",
-        shortcut: "F5",
-      },
-      { separator: true },
-      { id: 42, label: "Backup & Restore...", labelEs: "Backup y Restauración...", action: "backup" },
-    ],
-  },
-  {
-    name: "View",
-    nameEs: "Ver",
-    items: [
-      {
-        label: "Theme",
-        labelEs: "Tema",
-        submenu: THEME_FAMILIES.map((f, i) => ({
-          id: 200 + i,
-          label: f.label,
-          action: "themeFamily",
-          value: f.family,
-        })),
-      },
-      {
-        label: "Appearance",
-        labelEs: "Apariencia",
-        submenu: [
-          { id: 20, label: "Dark", labelEs: "Oscuro", action: "uiScheme", value: "dark" },
-          { id: 21, label: "Light", labelEs: "Claro", action: "uiScheme", value: "light" },
-        ],
-      },
-      {
-        label: "Language",
-        labelEs: "Idioma",
-        submenu: [
-          { id: 30, label: "Español (ES)", labelEs: "Español (ES)", action: "locale", value: "es" },
-          { id: 31, label: "English (EN)", labelEs: "English (EN)", action: "locale", value: "en" },
-        ],
-      },
-    ],
-  },
-  {
-    name: "Help",
-    nameEs: "Ayuda",
-    items: [
-      { id: 89, label: "Keyboard Shortcuts...", labelEs: "Atajos de teclado...", action: "shortcuts", shortcut: "?" },
-      {
-        id: 90,
-        label: "About ABD Bank Manager...",
-        labelEs: "Acerca de ABD Bank Manager...",
-        action: "about",
-        shortcut: "F1",
-      },
-    ],
-  },
-];
+import { applyStandaloneTheme, readStored, writeStored } from "./standaloneMenusAndTheme.js";
+import { buildStandaloneViewOptions } from "./standaloneBankViewConfig.js";
+import { mountStandaloneNavbar } from "./standaloneNavbarMount.js";
 
 function mountStandalone() {
   let locale = readStored("abdsynths.locale", "es") === "en" ? "en" : "es";
-  let { family: themeFamily, mode: uiScheme } = applyTheme(
+  let { family: themeFamily, mode: uiScheme } = applyStandaloneTheme(
     readStored("abdbm.themeFamily", "audiolab"),
     readStored("abdbm.scheme", "dark"),
   );
   const driver = createWorkspaceStorageDriver();
-  let view = null,
-    nav = null,
-    midiCtrl = null;
+  let view = null;
+  let nav = null;
+  let midiCtrl = null;
   let activeCatalog = STANDALONE_MODEL_CATALOG;
   const registry = createFormatImporterRegistry({
     detectSysexModel: createCatalogAwareSysexDetector(STANDALONE_CONTRACTS, () => activeCatalog),
@@ -253,7 +111,7 @@ function mountStandalone() {
   };
 
   const syncTheme = (nextFam, nextMode) => {
-    const applied = applyTheme(nextFam, nextMode);
+    const applied = applyStandaloneTheme(nextFam, nextMode);
     themeFamily = applied.family;
     uiScheme = applied.mode;
     nav?.setActiveValues?.({ locale, uiScheme, themeFamily });
@@ -299,175 +157,36 @@ function mountStandalone() {
     onBanksRootChange: () => {},
   });
 
-  const rightSlot = document.createElement("div");
-  rightSlot.className = "abdbm-navbar-hud";
-  const monBtn = document.createElement("button");
-  monBtn.type = "button";
-  monBtn.className = "abdbm-hud-btn";
-  monBtn.textContent = "MIDI MON";
-  monBtn.title = "MIDI & SysEx Monitor (Ctrl+M)";
-  monBtn.addEventListener("click", () => shellServices.toggleMonitor());
-  midiCtrl = createHardwareMidiButton({
-    contracts: STANDALONE_CONTRACTS,
+  ({ nav, midiCtrl } = mountStandaloneNavbar({
     locale,
-    onStatusChange: (st) => view?.setHardwareStatus?.(st),
-    onReceiveSysex: async (bytes, hdr) => {
-      shellServices.logSysex(bytes, { dir: "in", source: hdr?.matchedModelId || "Hardware" });
-      await importFiles([
-        {
-          name: `${(hdr?.matchedModelId || "capture").replace(/[^a-z0-9_-]+/gi, "-")}_${Date.now()}.syx`,
-          arrayBuffer: async () => bytes.slice().buffer,
-        },
-      ]);
-    },
-  });
-  rightSlot.append(monBtn, midiCtrl.element);
+    uiScheme,
+    themeFamily,
+    shellServices,
+    driver,
+    getView: () => view,
+    refresh,
+    importFiles,
+    setStatus,
+    applyLocale,
+    syncTheme: (val, kind) => (kind === "scheme" ? syncTheme(themeFamily, val) : syncTheme(val, uiScheme)),
+    openSettings: () => settingsModal.open(),
+    runUndoRedo,
+  }));
 
-  nav = createSynthNavBar({
-    container: "#abdbm-navbar-host",
-    locale,
-    menus: buildStandaloneMenus(),
-    activeValues: { locale, uiScheme, themeFamily },
-    rightSlot,
-    enableGlobalShortcuts: false,
-    brand: { title: "ABD Bank Manager", subtitle: locale === "es" ? "Workspace Multi-Sinte" : "Multi-Synth Workspace" },
-    brandPosition: "right",
-    aboutDialog: {
-      appName: "ABD Bank Manager",
-      subtitle: "Unified Multi-Synth Bank & SysEx Workstation",
-      subtitleEs: "Estación Unificada Multi-Sinte de Bancos y SysEx",
-      version: "0.2.0",
-      author: "ABDSynths",
-      copyright: "© 2026 ABDSynths",
-      manifestUrl: "https://raw.githubusercontent.com/ajabadia/ABDSynths-releases/main/manifests/abdbankmanager.json",
-    },
-    onAction: async (action, value) => {
-      if (action === "locale") applyLocale(value);
-      else if (action === "uiScheme") syncTheme(themeFamily, value);
-      else if (action === "themeFamily") syncTheme(value, uiScheme);
-      else if (action === "settings") settingsModal.open();
-      else if (action === "midiMonitor") shellServices.openMonitor();
-      else if (action === "backup") openStandaloneBackupModal({ driver, view, locale, refresh, setStatus });
-      else if (action === "refresh") await refresh();
-      else if (action === "undo" || action === "redo") await runUndoRedo(action);
-      else if (action === "shortcuts") openBankShortcutsModal({ locale });
-    },
-  });
-
-  view = new UnifiedBankView(document.getElementById("abdbm-unified-host"), {
-    modelId: "multi",
-    scopeModels: [],
-    hardwareContracts: STANDALONE_CONTRACTS,
-    modelCatalog: STANDALONE_MODEL_CATALOG,
-    models: STANDALONE_MODEL_CATALOG.map((m) => ({ id: m.modelId, name: `${m.brand} — ${m.modelName}` })),
-    requireWorkspace: true,
-    workspaceReady: false,
-    useTreeView: true,
-    useWebMidiFallback: true,
-    encodeCover: encodeCoverToWebpDataUrl,
-    locale,
-    onOpenSettings: () => settingsModal.open(),
-    onOpenBackup: () => openStandaloneBackupModal({ driver, view, locale, refresh, setStatus }),
-    getBankPresets: (b) => readStandaloneBankPresets(driver, b),
-    onRefresh: refresh,
-    onNewBank: async (payload = {}) => {
-      const tm = payload.modelId || (view?.state?.activeModel !== "all" ? view.state.activeModel : "");
-      const rel = await createStandaloneUserBank({
-        driver,
-        refresh,
-        setStatus,
-        catalogEntry: activeCatalog.find((m) => m.modelId === tm) || activeCatalog[0],
-        name: payload.name,
-        origin: payload.origin,
-      });
-      if (rel) await view?.selectBank?.(rel);
-      return rel;
-    },
-    onDeleteBank: (bank) => deleteStandaloneUserBank({ bank, driver, refresh, setStatus }),
-    onEditPreset: (bank, slotIdx, patchUpdate) =>
-      editStandalonePreset({
-        driver,
-        bank,
-        slotIdx,
-        patchUpdate,
-        refresh,
-        selectBank: (rel) => view?.selectBank?.(rel),
-        setStatus,
-      }),
-    onDeletePreset: (bank, slotIdx) =>
-      deleteStandalonePreset({
-        driver,
-        bank,
-        slotIdx,
-        refresh,
-        selectBank: (rel) => view?.selectBank?.(rel),
-        setStatus,
-      }),
-    onExportBank: (bank, presets) => exportStandaloneBankPortable({ driver, bank, presets, setStatus }),
-    onTransferPresets: (args) =>
-      transferStandalonePresets({
-        driver,
-        sourceBank: view?.getSelectedBank?.(),
-        sourcePresets: view?.state?.presets,
-        contracts: STANDALONE_CONTRACTS,
-        refresh,
-        setStatus,
-        ...args,
-      }),
-    onDownloadBankSource: (bank, fileName) => downloadStandaloneBankSource({ driver, bank, fileName, setStatus }),
-    onExportBankArtifact: (bank, presets, format) => exportStandaloneBankArtifact({ bank, presets, format, setStatus }),
-    onRestoreBankOriginal: (bank) =>
-      restoreStandaloneBankFromOriginal({
-        driver,
-        bank,
-        registry,
-        refresh,
-        selectBank: (rel) => view?.selectBank?.(rel),
-        setStatus,
-      }),
-    onExportPreset: (preset, slotIdx) => exportStandalonePreset({ preset, slotIdx, setStatus }),
-    onSendToHardware: (bank, tgt) =>
-      sendStandaloneBankToHardware({
-        bank,
-        presets: view?.state?.presets,
-        target: tgt,
-        driver,
-        contracts: STANDALONE_CONTRACTS,
-        locale,
-        setStatus,
-      }),
-    onFetchFromHardware: (tgt) =>
-      fetchStandaloneBankFromHardware({
-        bank: view?.getSelectedBank?.(),
-        activeModel: view?.state?.activeModel,
-        target: tgt,
-        contracts: STANDALONE_CONTRACTS,
-        importFiles,
-        locale,
-        setStatus,
-      }),
-    onDropFiles: importFiles,
-    onImport: () => promptStandaloneImport(importFiles),
-    onSaveBrandMeta: async (payload) => {
-      await saveBrandMeta({ driver, ...payload });
-      await refresh();
-    },
-    onSaveModelMeta: async (payload) => {
-      const r = await saveModelMeta({ driver, ...payload });
-      await refresh();
-      if (r?.meta?.modelId) {
-        view.state.activeBrand = r.meta.brand;
-        view.state.activeModel = r.meta.modelId;
-        view.render();
-      }
-    },
-    onSaveProperties: (payload, bank) =>
-      saveStandaloneProperties({ driver, catalog: activeCatalog, bank, payload, refresh }),
-    onClassifyUnclassified: (item, payload) =>
-      classifyStandaloneUnclassified({ driver, catalog: activeCatalog, item, payload, refresh }),
-    onOrganize: (items) => organizeStandaloneBanks({ driver, catalog: activeCatalog, items, refresh }),
-  });
-
+  view = new UnifiedBankView(
+    document.getElementById("abdbm-unified-host"),
+    buildStandaloneViewOptions({
+      driver,
+      registry,
+      getView: () => view,
+      getCatalog: () => activeCatalog,
+      getLocale: () => locale,
+      refresh,
+      importFiles,
+      setStatus,
+      openSettings: () => settingsModal.open(),
+    }),
+  );
   refresh();
 }
 

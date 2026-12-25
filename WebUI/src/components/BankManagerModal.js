@@ -48,7 +48,7 @@ function createOverlayFocusContract({ root, body = null, isClosed, onEscape = nu
 
   function handleKeydown(event) {
     if (isClosed()) return;
-    if (event.key === "Escape") onEscape?.();
+    if (event.key === 'Escape') onEscape?.();
     else if (event.key === "Tab") trapTab(event);
   }
 
@@ -69,11 +69,11 @@ function createOverlayFocusContract({ root, body = null, isClosed, onEscape = nu
       lastFocused = active && active !== document.body && !root.contains(active) ? active : null;
     },
     setInert() {
-      root.setAttribute("inert", "");
+      root.setAttribute('inert', '');
       root.setAttribute("aria-hidden", "true");
     },
     releaseInert() {
-      root.removeAttribute("inert");
+      root.removeAttribute('inert');
       root.setAttribute("aria-hidden", "false");
     },
     attach() {
