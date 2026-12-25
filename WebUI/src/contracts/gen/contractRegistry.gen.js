@@ -1,6 +1,6 @@
 // GENERATED FILE — DO NOT EDIT
-// Generator: Scripts/build_contractRegistry_web.js
-// Fuente derivada: WebUI/src/contracts/gen/modelContracts.gen.js
+// Generator: scripts/build_contractRegistry_web.js
+// Fuente canónica: Source/Contracts/ContractRegistry.ts (ABDShared SSOT)
 export const contractRegistryData = {
   "mode": "standalone",
   "issues": [],
@@ -8,7 +8,7 @@ export const contractRegistryData = {
     "casio-cz101": [
       {
         "modelId": "casio-cz101",
-        "displayName": "Casio CZ Hardware Link"
+        "displayName": "CasioCz Hardware Link"
       }
     ],
     "casio-cz1000": [],
@@ -17,7 +17,7 @@ export const contractRegistryData = {
     "roland-juno106": [
       {
         "modelId": "roland-juno106",
-        "displayName": "Roland Juno Hardware Link"
+        "displayName": "RolandJuno Hardware Link"
       }
     ],
     "roland-juno60": [],
@@ -26,7 +26,7 @@ export const contractRegistryData = {
     "korg-ms2000": [
       {
         "modelId": "korg-ms2000",
-        "displayName": "Korg MS2000 Hardware Link"
+        "displayName": "KorgMs2000 Hardware Link"
       }
     ],
     "korg-microkorg": [],
@@ -35,29 +35,88 @@ export const contractRegistryData = {
     "behringer-deepmind12": [
       {
         "modelId": "behringer-deepmind12",
-        "displayName": "Behringer DeepMind 12 Hardware Link"
+        "displayName": "BehringerDm12 Hardware Link"
       }
     ],
+    "abd-abyssmind-pro": [],
     "behringer-deepmind6": [],
     "behringer-deepmind12d": [],
-    "behringer-pro800": [],
+    "behringer-pro800": [
+      {
+        "modelId": "behringer-pro800",
+        "displayName": "BehringerPro800 Hardware Link"
+      }
+    ],
     "yamaha-dx7": [
       {
         "modelId": "yamaha-dx7",
-        "displayName": "Yamaha DX7 Hardware Link"
+        "displayName": "YamahaDx7 Hardware Link"
       }
     ],
     "yamaha-dx7ii": [],
-    "roland-aira-bitrazer": [],
+    "roland-aira-bitrazer": [
+      {
+        "modelId": "roland-aira-bitrazer",
+        "displayName": "RolandAira Hardware Link"
+      }
+    ],
     "roland-aira-torcido": [],
     "roland-aira-demora": [],
-    "roland-aira-scooper": []
+    "roland-aira-scooper": [],
+    "roland-d50": [
+      {
+        "modelId": "roland-d50",
+        "displayName": "RolandD50 Hardware Link"
+      }
+    ],
+    "roland-cm32": [
+      {
+        "modelId": "roland-cm32",
+        "displayName": "RolandCm32 Hardware Link"
+      }
+    ],
+    "boss-dr5": [
+      {
+        "modelId": "boss-dr5",
+        "displayName": "JsonContract Hardware Link"
+      }
+    ],
+    "roland-mc303": [
+      {
+        "modelId": "roland-mc303",
+        "displayName": "JsonContract Hardware Link"
+      }
+    ],
+    "roland-d2": [
+      {
+        "modelId": "roland-d2",
+        "displayName": "JsonContract Hardware Link"
+      }
+    ],
+    "roland-sc55": [
+      {
+        "modelId": "roland-sc55",
+        "displayName": "JsonContract Hardware Link"
+      }
+    ],
+    "abd-mcx0x": [
+      {
+        "modelId": "abd-mcx0x",
+        "displayName": "JsonContract Hardware Link"
+      }
+    ],
+    "access-virus-b": [
+      {
+        "modelId": "access-virus-b",
+        "displayName": "JsonContract Hardware Link"
+      }
+    ]
   },
   "importAdapters": {
     "casio-cz101": [
       {
         "adapterId": "sysex-casio-cz",
-        "displayName": "Casio CZ SysEx",
+        "displayName": "Casio CZ-101 / CZ-1000 / CZ-5000 / CZ-1",
         "targetModelIds": [
           "casio-cz101",
           "casio-cz1000",
@@ -69,7 +128,7 @@ export const contractRegistryData = {
     "casio-cz1000": [
       {
         "adapterId": "sysex-casio-cz",
-        "displayName": "Casio CZ SysEx",
+        "displayName": "Casio CZ-101 / CZ-1000 / CZ-5000 / CZ-1",
         "targetModelIds": [
           "casio-cz101",
           "casio-cz1000",
@@ -81,7 +140,7 @@ export const contractRegistryData = {
     "casio-cz5000": [
       {
         "adapterId": "sysex-casio-cz",
-        "displayName": "Casio CZ SysEx",
+        "displayName": "Casio CZ-101 / CZ-1000 / CZ-5000 / CZ-1",
         "targetModelIds": [
           "casio-cz101",
           "casio-cz1000",
@@ -93,7 +152,7 @@ export const contractRegistryData = {
     "casio-cz1": [
       {
         "adapterId": "sysex-casio-cz",
-        "displayName": "Casio CZ SysEx",
+        "displayName": "Casio CZ-101 / CZ-1000 / CZ-5000 / CZ-1",
         "targetModelIds": [
           "casio-cz101",
           "casio-cz1000",
@@ -105,7 +164,7 @@ export const contractRegistryData = {
     "roland-juno106": [
       {
         "adapterId": "sysex-roland-juno",
-        "displayName": "Roland Juno SysEx",
+        "displayName": "Roland Juno-106 / 60 / 6 / HS-60",
         "targetModelIds": [
           "roland-juno106",
           "roland-juno60",
@@ -117,7 +176,7 @@ export const contractRegistryData = {
     "roland-juno60": [
       {
         "adapterId": "sysex-roland-juno",
-        "displayName": "Roland Juno SysEx",
+        "displayName": "Roland Juno-106 / 60 / 6 / HS-60",
         "targetModelIds": [
           "roland-juno106",
           "roland-juno60",
@@ -129,7 +188,7 @@ export const contractRegistryData = {
     "roland-juno6": [
       {
         "adapterId": "sysex-roland-juno",
-        "displayName": "Roland Juno SysEx",
+        "displayName": "Roland Juno-106 / 60 / 6 / HS-60",
         "targetModelIds": [
           "roland-juno106",
           "roland-juno60",
@@ -141,7 +200,7 @@ export const contractRegistryData = {
     "roland-hs60": [
       {
         "adapterId": "sysex-roland-juno",
-        "displayName": "Roland Juno SysEx",
+        "displayName": "Roland Juno-106 / 60 / 6 / HS-60",
         "targetModelIds": [
           "roland-juno106",
           "roland-juno60",
@@ -153,7 +212,7 @@ export const contractRegistryData = {
     "korg-ms2000": [
       {
         "adapterId": "sysex-korg-ms2000",
-        "displayName": "Korg MS2000 SysEx",
+        "displayName": "Korg MS2000 / microKORG / Prophecy",
         "targetModelIds": [
           "korg-ms2000",
           "korg-microkorg",
@@ -164,7 +223,7 @@ export const contractRegistryData = {
     "korg-microkorg": [
       {
         "adapterId": "sysex-korg-ms2000",
-        "displayName": "Korg MS2000 SysEx",
+        "displayName": "Korg MS2000 / microKORG / Prophecy",
         "targetModelIds": [
           "korg-ms2000",
           "korg-microkorg",
@@ -176,7 +235,7 @@ export const contractRegistryData = {
     "korg-prophecy": [
       {
         "adapterId": "sysex-korg-ms2000",
-        "displayName": "Korg MS2000 SysEx",
+        "displayName": "Korg MS2000 / microKORG / Prophecy",
         "targetModelIds": [
           "korg-ms2000",
           "korg-microkorg",
@@ -187,10 +246,20 @@ export const contractRegistryData = {
     "behringer-deepmind12": [
       {
         "adapterId": "sysex-behringer-dm12",
-        "displayName": "Behringer DeepMind 12 / Pro-800 SysEx",
+        "displayName": "Behringer DeepMind 12",
         "targetModelIds": [
           "behringer-deepmind12",
-          "behringer-pro800"
+          "abd-abyssmind-pro"
+        ]
+      }
+    ],
+    "abd-abyssmind-pro": [
+      {
+        "adapterId": "sysex-behringer-dm12",
+        "displayName": "Behringer DeepMind 12",
+        "targetModelIds": [
+          "behringer-deepmind12",
+          "abd-abyssmind-pro"
         ]
       }
     ],
@@ -198,10 +267,9 @@ export const contractRegistryData = {
     "behringer-deepmind12d": [],
     "behringer-pro800": [
       {
-        "adapterId": "sysex-behringer-dm12",
-        "displayName": "Behringer DeepMind 12 / Pro-800 SysEx",
+        "adapterId": "sysex-behringer-pro800",
+        "displayName": "Behringer Pro-800",
         "targetModelIds": [
-          "behringer-deepmind12",
           "behringer-pro800"
         ]
       }
@@ -209,7 +277,7 @@ export const contractRegistryData = {
     "yamaha-dx7": [
       {
         "adapterId": "sysex-yamaha-dx7",
-        "displayName": "Yamaha DX7 SysEx",
+        "displayName": "Yamaha DX7 / DX7II",
         "targetModelIds": [
           "yamaha-dx7",
           "yamaha-dx7ii"
@@ -219,23 +287,169 @@ export const contractRegistryData = {
     "yamaha-dx7ii": [
       {
         "adapterId": "sysex-yamaha-dx7",
-        "displayName": "Yamaha DX7 SysEx",
+        "displayName": "Yamaha DX7 / DX7II",
         "targetModelIds": [
           "yamaha-dx7",
           "yamaha-dx7ii"
         ]
       }
     ],
-    "roland-aira-bitrazer": [],
-    "roland-aira-torcido": [],
-    "roland-aira-demora": [],
-    "roland-aira-scooper": []
+    "roland-aira-bitrazer": [
+      {
+        "adapterId": "sysex-roland-aira",
+        "displayName": "Roland AIRA Modular (Bitrazer / Torcido / Demora / Scooper)",
+        "targetModelIds": [
+          "roland-aira-bitrazer",
+          "roland-aira-torcido",
+          "roland-aira-demora",
+          "roland-aira-scooper"
+        ]
+      }
+    ],
+    "roland-aira-torcido": [
+      {
+        "adapterId": "sysex-roland-aira",
+        "displayName": "Roland AIRA Modular (Bitrazer / Torcido / Demora / Scooper)",
+        "targetModelIds": [
+          "roland-aira-bitrazer",
+          "roland-aira-torcido",
+          "roland-aira-demora",
+          "roland-aira-scooper"
+        ]
+      }
+    ],
+    "roland-aira-demora": [
+      {
+        "adapterId": "sysex-roland-aira",
+        "displayName": "Roland AIRA Modular (Bitrazer / Torcido / Demora / Scooper)",
+        "targetModelIds": [
+          "roland-aira-bitrazer",
+          "roland-aira-torcido",
+          "roland-aira-demora",
+          "roland-aira-scooper"
+        ]
+      }
+    ],
+    "roland-aira-scooper": [
+      {
+        "adapterId": "sysex-roland-aira",
+        "displayName": "Roland AIRA Modular (Bitrazer / Torcido / Demora / Scooper)",
+        "targetModelIds": [
+          "roland-aira-bitrazer",
+          "roland-aira-torcido",
+          "roland-aira-demora",
+          "roland-aira-scooper"
+        ]
+      }
+    ],
+    "roland-d50": [
+      {
+        "adapterId": "sysex-roland-d50",
+        "displayName": "Roland D-50 / D-550 (.syx)",
+        "targetModelIds": [
+          "roland-d50"
+        ]
+      }
+    ],
+    "roland-cm32": [
+      {
+        "adapterId": "sysex-roland-cm32",
+        "displayName": "Roland CM-32L / MT-32 (.syx / .mid)",
+        "targetModelIds": [
+          "roland-cm32"
+        ]
+      }
+    ],
+    "boss-dr5": [
+      {
+        "adapterId": "sysex-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ],
+    "roland-mc303": [
+      {
+        "adapterId": "sysex-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ],
+    "roland-d2": [
+      {
+        "adapterId": "sysex-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ],
+    "roland-sc55": [
+      {
+        "adapterId": "sysex-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ],
+    "abd-mcx0x": [
+      {
+        "adapterId": "sysex-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ],
+    "access-virus-b": [
+      {
+        "adapterId": "sysex-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ]
   },
   "exportAdapters": {
     "casio-cz101": [
       {
         "adapterId": "export-casio-cz",
-        "displayName": "Casio CZ SysEx",
+        "displayName": "Casio CZ-101 / CZ-1000 / CZ-5000 / CZ-1",
         "targetModelIds": [
           "casio-cz101",
           "casio-cz1000",
@@ -247,7 +461,7 @@ export const contractRegistryData = {
     "casio-cz1000": [
       {
         "adapterId": "export-casio-cz",
-        "displayName": "Casio CZ SysEx",
+        "displayName": "Casio CZ-101 / CZ-1000 / CZ-5000 / CZ-1",
         "targetModelIds": [
           "casio-cz101",
           "casio-cz1000",
@@ -259,7 +473,7 @@ export const contractRegistryData = {
     "casio-cz5000": [
       {
         "adapterId": "export-casio-cz",
-        "displayName": "Casio CZ SysEx",
+        "displayName": "Casio CZ-101 / CZ-1000 / CZ-5000 / CZ-1",
         "targetModelIds": [
           "casio-cz101",
           "casio-cz1000",
@@ -271,7 +485,7 @@ export const contractRegistryData = {
     "casio-cz1": [
       {
         "adapterId": "export-casio-cz",
-        "displayName": "Casio CZ SysEx",
+        "displayName": "Casio CZ-101 / CZ-1000 / CZ-5000 / CZ-1",
         "targetModelIds": [
           "casio-cz101",
           "casio-cz1000",
@@ -283,7 +497,7 @@ export const contractRegistryData = {
     "roland-juno106": [
       {
         "adapterId": "export-roland-juno",
-        "displayName": "Roland Juno SysEx",
+        "displayName": "Roland Juno-106 / 60 / 6 / HS-60",
         "targetModelIds": [
           "roland-juno106",
           "roland-juno60",
@@ -295,7 +509,7 @@ export const contractRegistryData = {
     "roland-juno60": [
       {
         "adapterId": "export-roland-juno",
-        "displayName": "Roland Juno SysEx",
+        "displayName": "Roland Juno-106 / 60 / 6 / HS-60",
         "targetModelIds": [
           "roland-juno106",
           "roland-juno60",
@@ -307,7 +521,7 @@ export const contractRegistryData = {
     "roland-juno6": [
       {
         "adapterId": "export-roland-juno",
-        "displayName": "Roland Juno SysEx",
+        "displayName": "Roland Juno-106 / 60 / 6 / HS-60",
         "targetModelIds": [
           "roland-juno106",
           "roland-juno60",
@@ -319,7 +533,7 @@ export const contractRegistryData = {
     "roland-hs60": [
       {
         "adapterId": "export-roland-juno",
-        "displayName": "Roland Juno SysEx",
+        "displayName": "Roland Juno-106 / 60 / 6 / HS-60",
         "targetModelIds": [
           "roland-juno106",
           "roland-juno60",
@@ -331,7 +545,7 @@ export const contractRegistryData = {
     "korg-ms2000": [
       {
         "adapterId": "export-korg-ms2000",
-        "displayName": "Korg MS2000 SysEx",
+        "displayName": "Korg MS2000 / microKORG / Prophecy",
         "targetModelIds": [
           "korg-ms2000",
           "korg-microkorg",
@@ -342,7 +556,7 @@ export const contractRegistryData = {
     "korg-microkorg": [
       {
         "adapterId": "export-korg-ms2000",
-        "displayName": "Korg MS2000 SysEx",
+        "displayName": "Korg MS2000 / microKORG / Prophecy",
         "targetModelIds": [
           "korg-ms2000",
           "korg-microkorg",
@@ -354,7 +568,7 @@ export const contractRegistryData = {
     "korg-prophecy": [
       {
         "adapterId": "export-korg-ms2000",
-        "displayName": "Korg MS2000 SysEx",
+        "displayName": "Korg MS2000 / microKORG / Prophecy",
         "targetModelIds": [
           "korg-ms2000",
           "korg-microkorg",
@@ -365,10 +579,20 @@ export const contractRegistryData = {
     "behringer-deepmind12": [
       {
         "adapterId": "export-behringer-dm12",
-        "displayName": "Behringer DeepMind 12 / Pro-800 SysEx",
+        "displayName": "Behringer DeepMind 12",
         "targetModelIds": [
           "behringer-deepmind12",
-          "behringer-pro800"
+          "abd-abyssmind-pro"
+        ]
+      }
+    ],
+    "abd-abyssmind-pro": [
+      {
+        "adapterId": "export-behringer-dm12",
+        "displayName": "Behringer DeepMind 12",
+        "targetModelIds": [
+          "behringer-deepmind12",
+          "abd-abyssmind-pro"
         ]
       }
     ],
@@ -376,10 +600,9 @@ export const contractRegistryData = {
     "behringer-deepmind12d": [],
     "behringer-pro800": [
       {
-        "adapterId": "export-behringer-dm12",
-        "displayName": "Behringer DeepMind 12 / Pro-800 SysEx",
+        "adapterId": "export-behringer-pro800",
+        "displayName": "Behringer Pro-800",
         "targetModelIds": [
-          "behringer-deepmind12",
           "behringer-pro800"
         ]
       }
@@ -387,7 +610,7 @@ export const contractRegistryData = {
     "yamaha-dx7": [
       {
         "adapterId": "export-yamaha-dx7",
-        "displayName": "Yamaha DX7 SysEx",
+        "displayName": "Yamaha DX7 / DX7II",
         "targetModelIds": [
           "yamaha-dx7",
           "yamaha-dx7ii"
@@ -397,17 +620,163 @@ export const contractRegistryData = {
     "yamaha-dx7ii": [
       {
         "adapterId": "export-yamaha-dx7",
-        "displayName": "Yamaha DX7 SysEx",
+        "displayName": "Yamaha DX7 / DX7II",
         "targetModelIds": [
           "yamaha-dx7",
           "yamaha-dx7ii"
         ]
       }
     ],
-    "roland-aira-bitrazer": [],
-    "roland-aira-torcido": [],
-    "roland-aira-demora": [],
-    "roland-aira-scooper": []
+    "roland-aira-bitrazer": [
+      {
+        "adapterId": "export-roland-aira",
+        "displayName": "Roland AIRA Modular (Bitrazer / Torcido / Demora / Scooper)",
+        "targetModelIds": [
+          "roland-aira-bitrazer",
+          "roland-aira-torcido",
+          "roland-aira-demora",
+          "roland-aira-scooper"
+        ]
+      }
+    ],
+    "roland-aira-torcido": [
+      {
+        "adapterId": "export-roland-aira",
+        "displayName": "Roland AIRA Modular (Bitrazer / Torcido / Demora / Scooper)",
+        "targetModelIds": [
+          "roland-aira-bitrazer",
+          "roland-aira-torcido",
+          "roland-aira-demora",
+          "roland-aira-scooper"
+        ]
+      }
+    ],
+    "roland-aira-demora": [
+      {
+        "adapterId": "export-roland-aira",
+        "displayName": "Roland AIRA Modular (Bitrazer / Torcido / Demora / Scooper)",
+        "targetModelIds": [
+          "roland-aira-bitrazer",
+          "roland-aira-torcido",
+          "roland-aira-demora",
+          "roland-aira-scooper"
+        ]
+      }
+    ],
+    "roland-aira-scooper": [
+      {
+        "adapterId": "export-roland-aira",
+        "displayName": "Roland AIRA Modular (Bitrazer / Torcido / Demora / Scooper)",
+        "targetModelIds": [
+          "roland-aira-bitrazer",
+          "roland-aira-torcido",
+          "roland-aira-demora",
+          "roland-aira-scooper"
+        ]
+      }
+    ],
+    "roland-d50": [
+      {
+        "adapterId": "export-roland-d50",
+        "displayName": "Roland D-50 / D-550 (.syx)",
+        "targetModelIds": [
+          "roland-d50"
+        ]
+      }
+    ],
+    "roland-cm32": [
+      {
+        "adapterId": "export-roland-cm32",
+        "displayName": "Roland CM-32L / MT-32 (.syx)",
+        "targetModelIds": [
+          "roland-cm32"
+        ]
+      }
+    ],
+    "boss-dr5": [
+      {
+        "adapterId": "export-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ],
+    "roland-mc303": [
+      {
+        "adapterId": "export-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ],
+    "roland-d2": [
+      {
+        "adapterId": "export-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ],
+    "roland-sc55": [
+      {
+        "adapterId": "export-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ],
+    "abd-mcx0x": [
+      {
+        "adapterId": "export-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ],
+    "access-virus-b": [
+      {
+        "adapterId": "export-json-contracts",
+        "displayName": "JSON Hardware Contracts (.syx / .json)",
+        "targetModelIds": [
+          "boss-dr5",
+          "roland-mc303",
+          "roland-d2",
+          "roland-sc55",
+          "abd-mcx0x",
+          "access-virus-b"
+        ]
+      }
+    ]
   },
   "registeredModelIds": [
     "casio-cz101",
@@ -423,6 +792,7 @@ export const contractRegistryData = {
     "abd-sm002",
     "korg-prophecy",
     "behringer-deepmind12",
+    "abd-abyssmind-pro",
     "behringer-deepmind6",
     "behringer-deepmind12d",
     "behringer-pro800",
@@ -431,7 +801,15 @@ export const contractRegistryData = {
     "roland-aira-bitrazer",
     "roland-aira-torcido",
     "roland-aira-demora",
-    "roland-aira-scooper"
+    "roland-aira-scooper",
+    "roland-d50",
+    "roland-cm32",
+    "boss-dr5",
+    "roland-mc303",
+    "roland-d2",
+    "roland-sc55",
+    "abd-mcx0x",
+    "access-virus-b"
   ],
   "modelMetadata": {
     "casio-cz101": {
@@ -814,6 +1192,39 @@ export const contractRegistryData = {
       "formatVersion": 1,
       "compatibleModels": [
         "behringer-deepmind6",
+        "behringer-deepmind12d",
+        "abd-abyssmind-pro"
+      ]
+    },
+    "abd-abyssmind-pro": {
+      "modelId": "abd-abyssmind-pro",
+      "displayName": "ABD AbyssMind Pro (ABDEep)",
+      "thumbnail": "behringer-deepmind12.webp",
+      "manufacturer": "ABDSynths",
+      "bankCapacity": 1024,
+      "programsPerBank": 128,
+      "patchDataSize": 242,
+      "patchNameMaxLength": 16,
+      "categories": [
+        "Bass",
+        "Lead",
+        "Pad",
+        "Strings",
+        "Brass",
+        "FX",
+        "Keys",
+        "Other"
+      ],
+      "defaultCategory": "Other",
+      "sysexManufacturerId": [
+        0,
+        32,
+        50
+      ],
+      "formatVersion": 1,
+      "compatibleModels": [
+        "behringer-deepmind12",
+        "behringer-deepmind6",
         "behringer-deepmind12d"
       ]
     },
@@ -1065,6 +1476,235 @@ export const contractRegistryData = {
         "roland-aira-demora",
         "roland-aira-scooper"
       ]
+    },
+    "roland-d50": {
+      "modelId": "roland-d50",
+      "displayName": "Roland D-50 / D-550",
+      "thumbnail": "roland-d50.webp",
+      "manufacturer": "Roland",
+      "bankCapacity": 64,
+      "programsPerBank": 8,
+      "patchDataSize": 448,
+      "patchNameMaxLength": 18,
+      "categories": [
+        "Keys",
+        "Strings",
+        "Brass",
+        "Pad",
+        "Lead",
+        "Bass",
+        "Mallet",
+        "FX",
+        "Other"
+      ],
+      "defaultCategory": "Pad",
+      "sysexManufacturerId": [
+        65
+      ],
+      "formatVersion": 1,
+      "compatibleModels": []
+    },
+    "roland-cm32": {
+      "modelId": "roland-cm32",
+      "displayName": "Roland CM-32L / MT-32",
+      "thumbnail": "roland-cm32.webp",
+      "manufacturer": "Roland",
+      "bankCapacity": 64,
+      "programsPerBank": 8,
+      "patchDataSize": 246,
+      "patchNameMaxLength": 10,
+      "categories": [
+        "Keys",
+        "Strings",
+        "Brass",
+        "Pad",
+        "Lead",
+        "Bass",
+        "Mallet",
+        "FX",
+        "Other"
+      ],
+      "defaultCategory": "Keys",
+      "sysexManufacturerId": [
+        65
+      ],
+      "formatVersion": 1,
+      "compatibleModels": []
+    },
+    "boss-dr5": {
+      "modelId": "boss-dr5",
+      "displayName": "Boss DR-5 Dr. Rhythm Section",
+      "thumbnail": "placeholder-synth.svg",
+      "manufacturer": "Roland",
+      "bankCapacity": 256,
+      "programsPerBank": 128,
+      "patchDataSize": 64,
+      "patchNameMaxLength": 12,
+      "categories": [
+        "DrumKit",
+        "Bass",
+        "Guitar",
+        "Keys",
+        "Synth",
+        "Perc",
+        "SFX",
+        "Other"
+      ],
+      "defaultCategory": "DrumKit",
+      "sysexManufacturerId": [
+        65
+      ],
+      "formatVersion": 1,
+      "compatibleModels": [
+        "roland-sc55",
+        "roland-mc303"
+      ]
+    },
+    "roland-mc303": {
+      "modelId": "roland-mc303",
+      "displayName": "Roland MC-303 Groovebox",
+      "thumbnail": "placeholder-synth.svg",
+      "manufacturer": "Roland",
+      "bankCapacity": 448,
+      "programsPerBank": 64,
+      "patchDataSize": 64,
+      "patchNameMaxLength": 12,
+      "categories": [
+        "Bass",
+        "Lead",
+        "Pad",
+        "Synth",
+        "Acid",
+        "DrumKit",
+        "Perc",
+        "Other"
+      ],
+      "defaultCategory": "Synth",
+      "sysexManufacturerId": [
+        65
+      ],
+      "formatVersion": 1,
+      "compatibleModels": [
+        "boss-dr5",
+        "roland-sc55",
+        "roland-d2"
+      ]
+    },
+    "roland-d2": {
+      "modelId": "roland-d2",
+      "displayName": "Roland D-2 Groovebox (MC-505 Engine)",
+      "thumbnail": "placeholder-synth.svg",
+      "manufacturer": "Roland",
+      "bankCapacity": 256,
+      "programsPerBank": 128,
+      "patchDataSize": 128,
+      "patchNameMaxLength": 12,
+      "categories": [
+        "Bass",
+        "Lead",
+        "Pad",
+        "Synth",
+        "Motion",
+        "DrumKit",
+        "FX",
+        "Other"
+      ],
+      "defaultCategory": "Synth",
+      "sysexManufacturerId": [
+        65
+      ],
+      "formatVersion": 1,
+      "compatibleModels": [
+        "roland-mc303"
+      ]
+    },
+    "roland-sc55": {
+      "modelId": "roland-sc55",
+      "displayName": "Roland SC-55 / SC-55mkII Sound Canvas",
+      "thumbnail": "placeholder-synth.svg",
+      "manufacturer": "Roland",
+      "bankCapacity": 256,
+      "programsPerBank": 128,
+      "patchDataSize": 64,
+      "patchNameMaxLength": 12,
+      "categories": [
+        "Keys",
+        "Bass",
+        "Strings",
+        "Brass",
+        "Lead",
+        "Pad",
+        "DrumKit",
+        "Other"
+      ],
+      "defaultCategory": "Keys",
+      "sysexManufacturerId": [
+        65
+      ],
+      "formatVersion": 1,
+      "compatibleModels": [
+        "boss-dr5",
+        "roland-mc303"
+      ]
+    },
+    "abd-mcx0x": {
+      "modelId": "abd-mcx0x",
+      "displayName": "ABD MCX0X (Structured Groove-Rompler)",
+      "thumbnail": "placeholder-synth.svg",
+      "manufacturer": "ABDSynths",
+      "bankCapacity": 256,
+      "programsPerBank": 64,
+      "patchDataSize": 128,
+      "patchNameMaxLength": 16,
+      "categories": [
+        "Bass",
+        "Lead",
+        "Pad",
+        "Synth",
+        "Acid",
+        "DrumKit",
+        "Perc",
+        "Other"
+      ],
+      "defaultCategory": "Synth",
+      "sysexManufacturerId": [
+        125
+      ],
+      "formatVersion": 1,
+      "compatibleModels": [
+        "boss-dr5",
+        "roland-mc303",
+        "roland-d2",
+        "roland-sc55"
+      ]
+    },
+    "access-virus-b": {
+      "modelId": "access-virus-b",
+      "displayName": "Access Virus B / C / Indigo (ABDMikroVius VA)",
+      "thumbnail": "mikrovius.webp",
+      "manufacturer": "Access Music",
+      "bankCapacity": 1024,
+      "programsPerBank": 128,
+      "patchDataSize": 256,
+      "patchNameMaxLength": 10,
+      "categories": [
+        "Lead",
+        "Bass",
+        "Pad",
+        "Pluck",
+        "Acid",
+        "SFX",
+        "Vocoder",
+        "Init"
+      ],
+      "defaultCategory": "Lead",
+      "sysexManufacturerId": [
+        0,
+        32,
+        51
+      ],
+      "formatVersion": 1,
+      "compatibleModels": []
     }
   }
 };

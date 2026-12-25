@@ -1,7 +1,7 @@
 /**
  * ABD Bank Manager — Host Context (bridge)
  *
- * Canal por el que el sintetizador anfitrión (JUCE / C++ / WASM) publica su
+ * Canal por el que el sintetizador anfitrión (C++ PluginWrapper / WASM) publica su
  * propio `modelId` a través del bridge. Con él, el selector de modelos se
  * filtra al hardware compatible del host en lugar de mostrar los 22 modelos.
  *
@@ -20,19 +20,19 @@
  * El sello viaja en los dos mensajes, así que el anuncio ya lo deja disponible.
  */
 
-import { setContextModelId } from '../ui/components/modelSelector.js';
+import { setContextModelId } from "../ui/components/modelSelector.js";
 
 /** Acción del bridge con la que el host anuncia su `modelId`. */
-export const HOST_MODEL_ACTION = 'hostModel';
+export const HOST_MODEL_ACTION = "hostModel";
 
 /** Ficha del host: identidad + sello de build (ver HostModelId.gen.h). */
-export const HOST_INFO_ACTION = 'hostInfo';
+export const HOST_INFO_ACTION = "hostInfo";
 
 /** Acción con la que el Bank Manager pide esa ficha. */
-export const HOST_INFO_REQUEST_ACTION = 'requestHostInfo';
+export const HOST_INFO_REQUEST_ACTION = "requestHostInfo";
 
 /** Mensajes del host que prueban que el canal nativo → JS está vivo. */
-const CHANNEL_ALIVE_ACTIONS = ['state', 'syncAllParams', 'programData', 'paramChange'];
+const CHANNEL_ALIVE_ACTIONS = ["state", "syncAllParams", "programData", "paramChange"];
 
 /** Última ficha conocida del host (`null` mientras no llegue ninguna). */
 let hostInfo = null;
@@ -57,9 +57,9 @@ const infoListeners = new Set();
  * @returns {string|null}
  */
 export function readHostModelId(payload) {
-  if (typeof payload === 'string') return payload || null;
-  const modelId = payload && typeof payload === 'object' ? payload.modelId : null;
-  return typeof modelId === 'string' && modelId ? modelId : null;
+  if (typeof payload === "string") return payload || null;
+  const modelId = payload && typeof payload === "object" ? payload.modelId : null;
+  return typeof modelId === "string" && modelId ? modelId : null;
 }
 
 /** Última ficha del host (`null` si no ha respondido `requestHostInfo`). */
@@ -96,21 +96,25 @@ export function resetHostContextForTests() {
  * ese nombre.
  */
 export function normalizeHostInfo(payload) {
-  if (!payload || typeof payload !== 'object') return null;
+  if (!payload || typeof payload !== "object") return null;
 
-  const hasProtocol = payload.protocol !== undefined && payload.protocol !== null
-    && Number.isFinite(Number(payload.protocol));
+  const hasProtocol =
+    payload.protocol !== undefined && payload.protocol !== null && Number.isFinite(Number(payload.protocol));
 
-  const revision = typeof payload.buildRevision === 'string' ? payload.buildRevision
-    : (typeof payload.buildId === 'string' ? payload.buildId : null);
+  const revision =
+    typeof payload.buildRevision === "string"
+      ? payload.buildRevision
+      : typeof payload.buildId === "string"
+        ? payload.buildId
+        : null;
 
   const info = {
     modelId: readHostModelId(payload),
-    displayName: typeof payload.displayName === 'string' ? payload.displayName : null,
-    manufacturer: typeof payload.manufacturer === 'string' ? payload.manufacturer : null,
+    displayName: typeof payload.displayName === "string" ? payload.displayName : null,
+    manufacturer: typeof payload.manufacturer === "string" ? payload.manufacturer : null,
     protocol: hasProtocol ? Number(payload.protocol) : null,
-    buildStamp: typeof payload.buildStamp === 'string' ? payload.buildStamp : null,
-    buildRevision: revision
+    buildStamp: typeof payload.buildStamp === "string" ? payload.buildStamp : null,
+    buildRevision: revision,
   };
 
   const usable = Boolean(info.modelId || info.buildStamp || info.protocol !== null);
@@ -128,7 +132,11 @@ export function initHostContext(bridge, setContext = setContextModelId, onInfo =
   const publish = () => {
     onInfo?.(hostInfo);
     for (const listener of infoListeners) {
-      try { listener(hostInfo); } catch (e) { console.error('[HostContext] info listener failed:', e); }
+      try {
+        listener(hostInfo);
+      } catch (e) {
+        console.error("[HostContext] info listener failed:", e);
+      }
     }
   };
 
@@ -160,13 +168,15 @@ export function initHostContext(bridge, setContext = setContextModelId, onInfo =
     publish();
   });
 
-  const aliveSubscriptions = CHANNEL_ALIVE_ACTIONS.map(action =>
-    bridge.on(action, () => { hostAnswered = true; })
+  const aliveSubscriptions = CHANNEL_ALIVE_ACTIONS.map((action) =>
+    bridge.on(action, () => {
+      hostAnswered = true;
+    }),
   );
 
   return () => {
     unsubscribeModel();
     unsubscribeInfo();
-    aliveSubscriptions.forEach(unsubscribe => unsubscribe());
+    aliveSubscriptions.forEach((unsubscribe) => unsubscribe());
   };
 }

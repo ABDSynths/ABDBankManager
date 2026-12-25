@@ -17,9 +17,9 @@
  * perdido, cambio de firma, etc.) revienta aquí para el modelo que sea, no solo para Korg.
  */
 
-import { describe, it, expect } from 'vitest';
-import { createStandaloneRegistry } from '@contracts';
-import { encodeAiraState } from '@contracts/Adapters/rolandAiraAdapter';
+import { describe, it, expect } from "vitest";
+import { createStandaloneRegistry } from "@contracts";
+import { encodeAiraState } from "@contracts/Adapters/rolandAiraAdapter";
 
 const registry = createStandaloneRegistry();
 
@@ -42,7 +42,7 @@ function airaRawData(modelId) {
 
 /** Patch de relleno con el tamaño (y el formato) que declara el contrato. */
 function patchFor(contract, modelId) {
-  const rawData = modelId.startsWith('roland-aira-')
+  const rawData = modelId.startsWith("roland-aira-")
     ? airaRawData(modelId)
     : (() => {
         const bytes = new Uint8Array(contract.patchDataSize);
@@ -51,12 +51,12 @@ function patchFor(contract, modelId) {
       })();
 
   return {
-    name: 'Fill',
-    category: contract.defaultCategory ?? 'Other',
-    author: 'Test',
+    name: "Fill",
+    category: contract.defaultCategory ?? "Other",
+    author: "Test",
     tags: [],
-    notes: '',
-    originAddress: contract.getProgramAddress ? contract.getProgramAddress(0) : '1',
+    notes: "",
+    originAddress: contract.getProgramAddress ? contract.getProgramAddress(0) : "1",
     rawData,
     hardwareIds: [modelId],
     parameters: {},
@@ -66,19 +66,14 @@ function patchFor(contract, modelId) {
 }
 
 function isSysEx(bytes) {
-  return (
-    bytes instanceof Uint8Array &&
-    bytes.length >= 5 &&
-    bytes[0] === 0xf0 &&
-    bytes[bytes.length - 1] === 0xf7
-  );
+  return bytes instanceof Uint8Array && bytes.length >= 5 && bytes[0] === 0xf0 && bytes[bytes.length - 1] === 0xf7;
 }
 
-describe('HardwareLink — cada adapter construye sus volcados por su contrato', () => {
+describe("HardwareLink — cada adapter construye sus volcados por su contrato", () => {
   const links = registry.getHardwareLinks();
 
-  it('el bundle expone un hardware link por modelo de hardware', () => {
-    expect(links).toHaveLength(7);
+  it("el bundle expone un hardware link por modelo de hardware", () => {
+    expect(links).toHaveLength(15);
     // Cada link apunta a un contrato registrado: sin él no hay de dónde construir.
     for (const link of links) expect(registry.getModel(link.modelId)).toBeDefined();
   });
@@ -88,7 +83,7 @@ describe('HardwareLink — cada adapter construye sus volcados por su contrato',
     const patchForThis = () => patchFor(contract, link.modelId);
 
     describe(`${link.modelId} (${link.constructor.name})`, () => {
-      it('buildPatchDump emite al menos una trama SysEx bien formada', () => {
+      it("buildPatchDump emite al menos una trama SysEx bien formada", () => {
         const frames = link.buildPatchDump(patchForThis(), 0, 1);
 
         expect(Array.isArray(frames)).toBe(true);
@@ -96,7 +91,7 @@ describe('HardwareLink — cada adapter construye sus volcados por su contrato',
         for (const frame of frames) expect(isSysEx(frame)).toBe(true);
       });
 
-      it('buildBankDump emite tramas bien formadas (una por plaza o un bloque)', () => {
+      it("buildBankDump emite tramas bien formadas (una por plaza o un bloque)", () => {
         const patches = [0, 1, 2, 3].map(patchForThis);
         const frames = link.buildBankDump(patches, 1);
 
@@ -107,12 +102,12 @@ describe('HardwareLink — cada adapter construye sus volcados por su contrato',
         expect(frames.length).toBeGreaterThanOrEqual(link.buildPatchDump(patchForThis(), 0, 1).length);
       });
 
-      it('buildDumpRequest funciona por plaza y para la memoria completa', () => {
+      it("buildDumpRequest funciona por plaza y para la memoria completa", () => {
         expect(isSysEx(link.buildDumpRequest(0, 1))).toBe(true);
-        expect(isSysEx(link.buildDumpRequest('all', 1))).toBe(true);
+        expect(isSysEx(link.buildDumpRequest("all", 1))).toBe(true);
       });
 
-      it('si la trama lleva el canal, el 16 no se colapsa en el 1', () => {
+      it("si la trama lleva el canal, el 16 no se colapsa en el 1", () => {
         const frame1 = link.buildPatchDump(patchForThis(), 0, 1)[0];
         const frame2 = link.buildPatchDump(patchForThis(), 0, 2)[0];
         const frame16 = link.buildPatchDump(patchForThis(), 0, 16)[0];
@@ -126,7 +121,7 @@ describe('HardwareLink — cada adapter construye sus volcados por su contrato',
       });
 
       if (link.supportsEditBuffer) {
-        it('buildEditBufferDump (edit buffer) también delega en el contrato', () => {
+        it("buildEditBufferDump (edit buffer) también delega en el contrato", () => {
           const frames = link.buildEditBufferDump(patchForThis(), 1);
 
           expect(Array.isArray(frames)).toBe(true);
@@ -138,11 +133,11 @@ describe('HardwareLink — cada adapter construye sus volcados por su contrato',
   }
 });
 
-describe('ExportAdapter — serializa a través de su contrato', () => {
+describe("ExportAdapter — serializa a través de su contrato", () => {
   const adapters = registry.getExportAdapters();
 
-  it('el bundle expone un export adapter por familia', () => {
-    expect(adapters).toHaveLength(7);
+  it("el bundle expone un export adapter por familia", () => {
+    expect(adapters).toHaveLength(10);
   });
 
   for (const adapter of adapters) {
@@ -152,7 +147,7 @@ describe('ExportAdapter — serializa a través de su contrato', () => {
       expect(contract).toBeDefined();
 
       const patches = [0, 1, 2].map(() => patchFor(contract, modelId));
-      const out = adapter.serialize(patches, 'Test Bank');
+      const out = adapter.serialize(patches, "Test Bank");
 
       expect(out).toBeInstanceOf(Uint8Array);
       expect(out.length).toBeGreaterThan(0);

@@ -3,6 +3,8 @@
  * Full-featured rotary knob with all interaction patterns from Guide §7.7
  */
 
+import { formatRotaryValue, bindRotaryKnobEvents } from "./rotaryKnobEvents.js";
+
 export class RotaryKnob {
   constructor(param, options = {}) {
     this.param = param;
@@ -12,7 +14,7 @@ export class RotaryKnob {
       fineMultiplier: options.fineMultiplier || 0.2,
       wheelStep: options.wheelStep || 0.05,
       onChange: options.onChange || (() => {}),
-      ...options
+      ...options,
     };
 
     this.value = this.param.default;
@@ -24,55 +26,33 @@ export class RotaryKnob {
   }
 
   createElement() {
-    const wrapper = document.createElement('div');
-    wrapper.className = 'rotary-knob-wrapper';
+    const wrapper = document.createElement("div");
+    wrapper.className = "rotary-knob-wrapper";
     wrapper.style.width = `${this.options.size}px`;
     wrapper.style.height = `${this.options.size}px`;
     wrapper.dataset.paramId = this.param.id;
 
-    // Knob element
-    this.knob = document.createElement('div');
-    this.knob.className = 'rotary-knob';
+    this.knob = document.createElement("div");
+    this.knob.className = "rotary-knob";
     this.knob.style.width = `${this.options.size}px`;
     this.knob.style.height = `${this.options.size}px`;
 
-    // Value display
-    this.valueDisplay = document.createElement('div');
-    this.valueDisplay.className = 'rotary-value';
+    this.valueDisplay = document.createElement("div");
+    this.valueDisplay.className = "rotary-value";
     this.valueDisplay.dataset.paramId = this.param.id;
 
-    // Label
-    this.label = document.createElement('div');
-    this.label.className = 'rotary-label';
+    this.label = document.createElement("div");
+    this.label.className = "rotary-label";
     this.label.textContent = this.param.name;
 
     wrapper.appendChild(this.knob);
     wrapper.appendChild(this.valueDisplay);
     wrapper.appendChild(this.label);
-
     return wrapper;
   }
 
   bindEvents() {
-    // Mouse drag (vertical)
-    this.knob.addEventListener('mousedown', (e) => this.onMouseDown(e));
-    document.addEventListener('mousemove', (e) => this.onMouseMove(e));
-    document.addEventListener('mouseup', () => this.onMouseUp());
-
-    // Touch support
-    this.knob.addEventListener('touchstart', (e) => this.onTouchStart(e), { passive: false });
-    document.addEventListener('touchmove', (e) => this.onTouchMove(e), { passive: false });
-    document.addEventListener('touchend', () => this.onTouchEnd());
-
-    // Mouse wheel
-    this.knob.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
-
-    // Double-click to reset
-    this.knob.addEventListener('dblclick', () => this.resetToDefault());
-
-    // Keyboard support
-    this.knob.setAttribute('tabindex', '0');
-    this.knob.addEventListener('keydown', (e) => this.onKeyDown(e));
+    bindRotaryKnobEvents(this);
   }
 
   onMouseDown(e) {
@@ -80,7 +60,7 @@ export class RotaryKnob {
     this.isDragging = true;
     this.startY = e.clientY;
     this.startValue = this.value;
-    this.knob.classList.add('dragging');
+    this.knob.classList.add("dragging");
   }
 
   onMouseMove(e) {
@@ -88,14 +68,13 @@ export class RotaryKnob {
     const delta = this.startY - e.clientY;
     const step = (this.param.max - this.param.min) / 150;
     const multiplier = e.shiftKey ? this.options.fineMultiplier : 1;
-    const newVal = this.startValue + delta * step * multiplier * this.options.sensitivity;
-    this.setValue(newVal);
+    this.setValue(this.startValue + delta * step * multiplier * this.options.sensitivity);
   }
 
   onMouseUp() {
     if (this.isDragging) {
       this.isDragging = false;
-      this.knob.classList.remove('dragging');
+      this.knob.classList.remove("dragging");
     }
   }
 
@@ -105,7 +84,7 @@ export class RotaryKnob {
     this.isDragging = true;
     this.startY = touch.clientY;
     this.startValue = this.value;
-    this.knob.classList.add('dragging');
+    this.knob.classList.add("dragging");
   }
 
   onTouchMove(e) {
@@ -113,22 +92,20 @@ export class RotaryKnob {
     const touch = e.touches[0];
     const delta = this.startY - touch.clientY;
     const step = (this.param.max - this.param.min) / 150;
-    const newVal = this.startValue + delta * step * this.options.sensitivity;
-    this.setValue(newVal);
+    this.setValue(this.startValue + delta * step * this.options.sensitivity);
   }
 
   onTouchEnd() {
     if (this.isDragging) {
       this.isDragging = false;
-      this.knob.classList.remove('dragging');
+      this.knob.classList.remove("dragging");
     }
   }
 
   onWheel(e) {
     e.preventDefault();
     const step = (this.param.max - this.param.min) * (e.shiftKey ? 0.01 : this.options.wheelStep);
-    const newVal = this.value - e.deltaY * step;
-    this.setValue(newVal);
+    this.setValue(this.value - e.deltaY * step);
   }
 
   onKeyDown(e) {
@@ -136,19 +113,19 @@ export class RotaryKnob {
     let newVal = this.value;
 
     switch (e.key) {
-      case 'ArrowUp':
+      case "ArrowUp":
         e.preventDefault();
         newVal += e.shiftKey ? step * 5 : step;
         break;
-      case 'ArrowDown':
+      case "ArrowDown":
         e.preventDefault();
         newVal -= e.shiftKey ? step * 5 : step;
         break;
-      case 'Home':
+      case "Home":
         e.preventDefault();
         newVal = this.param.max;
         break;
-      case 'End':
+      case "End":
         e.preventDefault();
         newVal = this.param.min;
         break;
@@ -180,18 +157,7 @@ export class RotaryKnob {
     const normalized = (this.value - this.param.min) / (this.param.max - this.param.min);
     const angle = -135 + normalized * 270;
     this.knob.style.transform = `rotate(${angle}deg)`;
-
-    let displayVal;
-    if (this.param.type === 'choice' && this.param.choices) {
-      displayVal = this.param.choices[Math.round(this.value)] || this.value;
-    } else if (this.param.type === 'boolean') {
-      displayVal = this.value ? 'On' : 'Off';
-    } else {
-      displayVal = this.param.type === 'integer'
-        ? Math.round(this.value)
-        : this.value.toFixed(2);
-    }
-    this.valueDisplay.textContent = displayVal;
+    this.valueDisplay.textContent = formatRotaryValue(this.param, this.value);
   }
 
   mount(container) {
@@ -205,13 +171,7 @@ export class RotaryKnob {
   }
 }
 
-/**
- * Auto-initialize RotaryKnob instances from data attributes
- */
 export function initRotaryKnobs(container = document) {
-  const knobs = container.querySelectorAll('[data-rotary-knob]');
-  knobs.forEach(() => {
-    // Would need param registry lookup here
-    // new RotaryKnob(param).mount(el);
-  });
+  const knobs = container.querySelectorAll("[data-rotary-knob]");
+  knobs.forEach(() => {});
 }

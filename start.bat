@@ -48,13 +48,13 @@ set PORT=1420
 if exist "WebUI\abdbank\index.html" (
     echo.
     echo Servira:
-    echo   WebUI principal     http://localhost:%PORT%/
-    echo   WebUI embebida      http://localhost:%PORT%/abdbank/
+    echo   ABD Bank Manager ^(Unified^)  http://localhost:%PORT%/
+    echo   WebUI embebida              http://localhost:%PORT%/abdbank/
 ) else (
     echo.
     echo Servira:
-    echo   WebUI principal      http://localhost:%PORT%/
-    echo   (WebUI embebida      no encontrada: WebUI/abdbank/index.html)
+    echo   ABD Bank Manager ^(Unified^)  http://localhost:%PORT%/
+    echo   ^(WebUI embebida             no encontrada: WebUI/abdbank/index.html^)
 )
 echo Presione Ctrl+C para detener.
 echo.

@@ -2,8 +2,7 @@
 
 include(CMakeFindDependencyMacro)
 
-# JUCE is required for ABDBankManagerCore
-find_dependency(juce REQUIRED)
+# Pure C++20 interface package backed by ABDShared targets
 
 include("${CMAKE_CURRENT_LIST_DIR}/ABDBankManagerTargets.cmake")
 

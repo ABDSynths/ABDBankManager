@@ -1,133 +1,107 @@
-﻿# ABD Universal Bank Manager
+﻿# ABDBankManager (`v0.3.0`)
 
-> Universal patch & bank management library for all ABDSynths projects â€” standalone app, embeddable WebView2 module, and portable `.abdbank` format.
+Gestor unificado de bancos y presets para la suite **ABDSynths**, construido bajo arquitectura **Zero-Iframe** (`ADR-011`) sobre el motor compartido `@abdsynths/bank-manager-workspace` y la UI común de `ABDShared/Components/BankManager/`.
 
-## Features
+> **Documentación relacionada:**
+> - Guía de integración en sintetizadores: [`ABDShared/Docs/integration/BANK_MANAGER_INTEGRATION.md`](../ABDShared/Docs/integration/BANK_MANAGER_INTEGRATION.md)
+> - Estado y fases de convergencia: [`ABDShared/Docs/status/PLAN_BANK_MANAGER_UNIFICADO.md`](../ABDShared/Docs/status/PLAN_BANK_MANAGER_UNIFICADO.md)
+> - Relevos e hitos pendientes: [`HANDOFF.md`](./HANDOFF.md)
 
-> Estado actualizado 2026-08-31: `[x]` hecho, `[~]` parcial, `[ ]` pendiente. Ver HANDOFF.md â†’ Known Issues.
+---
 
-- [x] **Universal Bank Manager** â€” Import, organize, export patches (WebUI CRUD funcional)
-- [x] **Multi-model support** â€” Casio CZ, Roland Juno, Korg MS2000/microKORG/Prophecy, Behringer DeepMind 6/12/12D, Pro-800, Yamaha DX7/DX7II (17 ModelContracts)
-- [x] **ContractRegistry** â€” Registro declarativo de contratos con validaciÃ³n; el core/UI se auto-configuran (standalone = bundle completo, plugin = solo su modelo + compatibles)
-- [x] **Multi-hardware association** â€” `hardwareIds` (canÃ³nico + compatibles) derivados de `compatibleModels`, en bancos, patches y manifest `.abdbank`; `parameters` reservado para plugins/editores (principio de asepsia)
-- [x] **Pluggable Import/Export Adapters** â€” 6 adapters implementados: Casio CZ (nibble), Roland Juno (bulk checksum), Korg MS2000/microKORG/Prophecy (7â†’8 packing), Behringer DM12, Pro-800, Yamaha DX7. **Pendiente:** tape `.wav`, clipboard hex
-- [~] **Bidirectional Hardware Link** â€” HardwareLinks registrados para Casio CZ-101, Roland Juno-106, Korg MS2000, DeepMind 12 y Yamaha DX7; falta cubrir Pro-800/variantes y validar con hardware fÃ­sico
-- [x] **Patch Fingerprinting** â€” SHA-256 (`fingerprint.js`, con tests), **integrado** en importaciÃ³n WebUI y core; deduplicaciÃ³n opcional no destructiva
-- [x] **Native `.abdbank` / `.abdlibrary` Formats** â€” `.abdbank` = un banco (ZIP con manifest + blobs); `.abdlibrary` = toda la librerÃ­a multi-banco (import/export en WebUI); el backup Dexie aÃºn es JSON
-- [x] **Registry-driven WebUI** â€” Registry SSOT + panelFactory/paramStore como **kit de editor para los plugins ABD**; ajustes MIDI derivados del ModelContract + HARDWARE_QUEUE_CONFIGS
-- [ ] **Cross-project compatibility** â€” Pendiente (Fase 7: migraciÃ³n de ABDCZ101, ABDEep, ABDJUNiO601)
-- [~] **DAW State Persistence** â€” C++ `BankManagerCore` serializa `Library/Bank/Patch` completa en `ValueTree` v1, conserva blobs como Base64 y expone IPC por callback; falta integrarlo en cada plugin JUCE real
-- [x] **Parameter Registry (SSOT)** â€” JSON schema drives C++ headers, JS registry, documentation (vacÃ­o hasta que los plugins definan sus parÃ¡metros de editor)
-- [x] **Async MIDI SysEx Queue** â€” Rate-limited per hardware (10-100ms), retry logic
-- [x] **Zod Validation** â€” Runtime validation of all import/export data
-- [x] **Dexie.js Persistence** â€” IndexedDB con migraciones v1â†’v4 y tags M:N (WebUI); auto-backup pre-migraciÃ³n invocado; persistencia unificada vÃ­a `libraryAdapter.js`
+## 1. Arquitectura Actual (Zero-Iframe + C++20 Dry Host)
 
-## Architecture
+- **Standalone WebUI (`WebUI/index.html`):** arranca `WebUI/src/unifiedStandalone.js` (`< 200` líneas) conectando `UnifiedBankView` (`ABDShared`) con:
+  - `SynthNavBar` multi-idioma (`ES` / `EN`), familias de tema `THEME_FAMILIES` (`Light` / `Dark`), `GlobalSettingsModal` y migrador asistido de workspace (`workspaceMigrationModal.js`).
+  - `WebMidiService` + `WebMidiDiscovery` (`createHardwareMidiButton`) + transferencia bidireccional `hardwareMidiTransfer.js` (`Send` / `Fetch`) para detección e intercambio hardware con contratos inyectados.
+  - UI clásica (`legacy.html`, `root.html`, `WebUI/src/app.js`) retirada definitivamente tras completar la paridad Zero-Iframe en Fase B6.
+- **Motor Workspace (`packages/workspace/src/`):** lógica pura agnóstica de navegador y host nativo (escáner e índice cacheado v2, importadores/importers, deduplicación por contenido parseado, almacén CAS de originales y portadas, fusión de bancos, migración de workspace y descompresión ZIP incl. PKZIP Method 6 Implode).
+- **UI Compartida (`ABDShared/Components/BankManager/`):** árbol adaptativo de 3 niveles, splitter colapsable/arrastrable con auto-ajuste (`sidebarSplitter.js`), galería de portadas existentes (`existingCoversGallery.js`), modales de creación/edición de Marca y Equipo (`brandModelModal.js`), especificaciones técnicas por contrato (`hardwareSpecsModal.js`), propiedades del banco (`bankPropertiesModal.js`), detalle, comparador `A vs B` (`presetCompareModal.js`), decodificador de parámetros por contrato (`contractParameterCodec.js` + `dx7VmemSchema.js` + `contractSysexUnpack.js`), inspector/editor Hex (`presetHexModal.js`, `presetDetailModal.js`), atajos `?` y pegado Hex `Ctrl+V` (`bankShortcuts.js`), herramientas de banco (`bankToolsModal.js`), transferencia MIDI hardware (`hardwareTransferModal.js`), backup/restauración CAS versionado (`workspaceBackupModal.js`) y menú de exportación (`bankExportMenu.js`).
+- **Contratos Tipados y Declarativos (`ABDShared/Code/BankManager/Contracts/` + `ABDShared/Contracts/*.json`):** contratos asépticos por equipo con `bankCapacity`, `categories`, `transport`, `hardwareSpecs`, `sysexSpec` y `capabilities` (incluidos `abd_modular.json` / `abd-modular.ts` y `abd_mcx0x.json`).
+- **Host Nativo C++20 (`dry/`):** `ABDBankManager_DryApp` basado en **CHOC** (`WebView`), **libremidi** y `BanksWorkspaceService` (sin JUCE), compilable y testeable con CMake/CTest en `build-dry/`.
 
-```
-â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-â”‚                    ABD UNIVERSAL BANK MANAGER                     â”‚
-â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
-â”‚  Presentation:  Standalone (Tauri)  â”‚  Plugin Modal (WebView2)   â”‚
-â”‚  Contracts:     ModelContract, PatchData, ImportAdapter,         â”‚
-â”‚                 ExportAdapter, HardwareLinkContract                â”‚
-â”‚  Core:          library.js (immutable CRUD), searchPatches.js,   â”‚
-â”‚                 fingerprint.js, validationSchemas.ts               â”‚
-â”‚  Bridge:        libraryAdapter.js (Dexie â‡„ Core), persistence.js â”‚
-â”‚  Storage:       Dexie.js v4 (IndexedDB), SQLite (Tauri)          â”‚
-â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
-```
+---
 
-## Supported Hardware
+## 2. Estructura del Workspace en Disco (`<BanksRoot>`)
 
-| Manufacturer | Models | Bank Capacity | Patch Size | SysEx ID |
-|---|---|---|---|---|
-| Casio | CZ-101, CZ-1000, CZ-5000, CZ-1 | 16â€“32 | 128â€“288 bytes | 0x44 |
-| Roland | Juno-106, Juno-60, Juno-6, HS-60 | 128 (2Ã—64) | 18 bytes | 0x41 |
-| Korg | MS2000, microKORG, Prophecy | 128 (8Ã—16) | 288 bytes | 0x42 |
-| Behringer | DeepMind 6, DeepMind 12, DeepMind 12D, Pro-800 | 1024 (8Ã—128) | 242 bytes | 0x00 0x20 0x32 |
-| Yamaha | DX7, DX7II | 32 (cartridge) | 128 bytes (VCED) | 0x43 |
+No se depende de `IndexedDB` como fuente de verdad: si no hay carpeta de trabajo configurada, la app solicita seleccionar una antes de operar.
 
-## Build
-
-```bash
-# Windows
-build.bat
-
-# macOS / Linux
-mkdir build && cd build && cmake .. && cmake --build .
+```text
+<BanksRoot>/
+├── _inbox/                          # Bandeja de entrada (ingesta recursiva incl. .zip Implode; se limpia al ingestar)
+├── _originals/                      # CAS de binarios originales: <sourceHash><ext> (SHA-256 único)
+├── _covers/                         # CAS de portadas deduplicadas: <coverHash>.<ext> (logos SVG, equipos WebP, romplers y bancos)
+├── _meta/                           # Índices e historial de workspace (index.cache.json v2, etc.)
+└── <Marca>/
+    ├── brand.json                   # Metadatos y contrato base de marca (id, displayName, aliases, logo, origin)
+    └── <Modelo>/
+        ├── model.json               # Metadatos + atributos base de contrato (banksCount, bankCapacity, sysexHeader, hardwareSpecs, cover)
+        ├── Banks/<Origen>/          # Bancos .abdbank v2 (Factory, User, Community, ...)
+        ├── Presets/<Origen>/        # Dumps de 1 solo preset enrutados automáticamente (p. ej. singles.abdbank)
+        └── Tapes/<Origen>/          # Capturas / volcados de cinta (ej. ABDJUNiO601)
 ```
 
-## Platforms
+### CAS `_originals/`, `_covers/` y Promoción de Contratos
+- **Originales únicos (`originalsStore.js`):** todo archivo ingerido calcula su SHA-256 y se almacena una sola vez en `_originals/<sourceHash><ext>`. Los `.abdbank` guardados en disco usan formato ligero (`packaging: "workspace"`) referenciando `sources[]`, `contentHash`, `baseContentHash`, `revision` y `patchHash` por preset.
+- **Exportación portable (`hydrateAbdbankPortable`):** al exportar `.abdbank`, los binarios de `_originals/` y la portada vinculada se re-empaquetan en el ZIP (`packaging: "portable"`), permitiendo compartir e reimportar sin perder los originales ni las portadas.
+- **Portadas deduplicadas y espejo automático (`catalogAssetMirror.js` + `existingCoversGallery.js`):**
+  - Las portadas de bancos, romplers y activos oficiales (SVG de marcas, WebP de equipos) se guardan por hash en `_covers/` y son reutilizables entre bancos desde la galería *Portadas existentes* (priorizando mismo equipo y luego fabricante).
+  - Las portadas embebidas en paquetes `abd_structured_rompler` se espejan en `_covers/` sin reescribir ni alterar los `.zip` PCM originales.
+- **Precedencia `brand.json` / `model.json` vs Contrato Oficial (`brandModelTemplate.js`):**
+  - El usuario puede crear o editar marcas y equipos aunque no exista un contrato oficial previo (`origin: "custom"`, plantilla base con `banksCount`, `bankCapacity`, `sysexHeader` opcional y `hardwareSpecs`).
+  - Si existe un contrato oficial en `ABDShared` o se añade más tarde (`promoteBrandModelMeta`), el sistema promociona a `origin: "contract"`: los campos estructurales/hardware del contrato prevalecen y las imágenes personalizadas (`custom` vs catálogo oficial) mantienen la regla configurada en disco.
 
-| Format | Status |
-|---|---|
-| JUCE Plugin Module (C++) | ðŸ”„ Core + adaptador JSON funcionales (ValueTree + IPC callback); integraciÃ³n en plugins pendiente |
-| Web (Vite SPA) | âœ… Core Complete |
-| Standalone (Tauri) | ðŸ”„ In Progress (`apps/standalone/src-tauri/` con SQLite + comandos CRUD) |
-| WASM AudioWorklet | â¸ Planned |
+---
 
-## Project Structure
+## 3. Formatos Soportados y Compatibilidad Cross-Synth
 
-```
-ABDBankManager/
-â”œâ”€â”€ README.md
-â”œâ”€â”€ CHANGELOG.md
-â”œâ”€â”€ HANDOFF.md
-â”œâ”€â”€ ROADMAP.md
-â”œâ”€â”€ package.json
-â”œâ”€â”€ CMakeLists.txt
-â”œâ”€â”€ build.bat
-â”œâ”€â”€ schemas/
-â”‚   â”œâ”€â”€ parameters-spec.schema.v1.json
-â”‚   â”œâ”€â”€ program-dump.schema.v1.json
-â”‚   â”œâ”€â”€ bank-file.schema.v1.json
-â”‚   â”œâ”€â”€ library-file.schema.v1.json
-â”‚   â””â”€â”€ bridge-messages.schema.v1.json
-â”œâ”€â”€ Scripts/
-â”‚   â”œâ”€â”€ registry_generator.js
-â”‚   â”œâ”€â”€ registry_core.js
-â”‚   â”œâ”€â”€ build_contracts_web.js
-â”‚   â”œâ”€â”€ build_webui.js
-â”‚   â””â”€â”€ build.bat
-â”œâ”€â”€ Source/
-â”‚   â”œâ”€â”€ Core/
-â”‚   â”‚   â”œâ”€â”€ domainValidation.ts
-â”‚   â”‚   â”œâ”€â”€ validationSchemas.ts
-â”‚   â”‚   â””â”€â”€ MidiSysExQueue.ts
-â”‚   â”œâ”€â”€ Contracts/
-â”‚   â”‚   â”œâ”€â”€ PatchData.ts            â† interfaz canÃ³nica unificada
-â”‚   â”‚   â”œâ”€â”€ ModelContract.ts
-â”‚   â”‚   â”œâ”€â”€ ImportAdapter.ts
-â”‚   â”‚   â”œâ”€â”€ ExportAdapter.ts
-â”‚   â”‚   â”œâ”€â”€ HardwareLinkContract.ts
-â”‚   â”‚   â”œâ”€â”€ ContractRegistry.ts
-â”‚   â”‚   â””â”€â”€ Models/ (15 contratos)
-â”‚   â””â”€â”€ Contracts/Adapters/ (nibble, 7â†’8, checksums)
-â”œâ”€â”€ WebUI/
-â”‚   â”œâ”€â”€ src/
-â”‚   â”‚   â”œâ”€â”€ contracts/gen/  â† bundle JS generado (esbuild)
-â”‚   â”‚   â”œâ”€â”€ store/ (persistence.js, libraryAdapter.js)
-â”‚   â”‚   â”œâ”€â”€ core/ (importEngine, exportEngine, searchEngine, ...)
-â”‚   â”‚   â””â”€â”€ ui/components/
-â”‚   â””â”€â”€ tests/unit/ (41 archivos)
-â”œâ”€â”€ apps/standalone/src-tauri/  â† Tauri 2 + SQLite + Rust CRUD
-â”œâ”€â”€ packages/
-â”‚   â”œâ”€â”€ core/src/operations/library.js  â† CRUD puro inmutable
-â”‚   â”œâ”€â”€ core/src/search/searchPatches.js
-â”‚   â””â”€â”€ contracts/src/ (shim)
-â””â”€â”€ fixtures/sysex/  â† dumps reales por fabricante
+| Formato / Extensión | Soporte | Detalles |
+|---|---|---|
+| `.abdbank` (`v2`) | Lectura / Escritura | Contenedor ZIP con manifiesto JSON (`packaging: "workspace" \| "portable"`, `revision`, `contentHash`, `sources[]`, `cover`). |
+| `.abdbank` (`abd_structured_rompler` v1.0.0) | Lectura no destructiva | Bancos rompler/multimuestra de `ABDMCX0X` (`romplerBankHelper.js`), manteniendo muestras PCM intactas y espejando su portada a `_covers/`. |
+| `.abdmodbank` / `.abdmod` | Lectura / Escritura | Bancos completos y patches individuales de `ABDModular` (`abd_modular.json` / `abd-modular.ts`); los patches sueltos se enrutan a `Presets/<Origen>/singles.abdbank`. |
+| `.abdpart` / `.abdmulti` | Lectura / Enrutado | Partes individuales y multis de `ABDMCX0X` enrutados al workspace (`singlePresetImport.js`) evitando colisiones en el catálogo (`unifiedStandaloneCatalog.js`). |
+| `.syx` / `.mid` | Lectura / Escritura / Hex | Bancos completos y dumps de 1 preset (`singlePresetImport.js`), con analizador de cabecera SysEx, envío/recepción MIDI y editor Hex interactivo. |
+| `.zip` | Ingesta recursiva | Descompresión estándar (`STORE`, `DEFLATE`) y heredada (`PKZIP Method 6 Implode` en `zipExplode.js`) en cascada. |
+| `.wav` | Contrato / Pipeline FSK | Reserva de carpeta `Tapes/<Origen>/` y soporte previsto para decoders FSK (`ABDJUNiO601` en Fase B5). |
+
+---
+
+## 4. Capacidades de la Interfaz
+
+- **Árbol adaptativo de 3 niveles (`Marca > Equipo > Banco`):** colapsable por nivel, mostrando solo el nombre del banco en las hojas y botón de favorito en ficha. En modo embebido dentro de un sintetizador se podan automáticamente los niveles redundantes (`Marca` / `Equipo`) según los contratos inyectados.
+- **Splitter lateral (`sidebarSplitter.js`):** botón de colapso a la izquierda y divisor arrastrable con doble clic para auto-ajuste al elemento más ancho del árbol.
+- **Búsqueda transversal y en presets:**
+  - `workspaceScanner.js` (`index.cache.json` v2) indexa `presetNames[]` de todos los bancos del workspace para localizar patches sin cargar cada banco en memoria.
+  - Barra de búsqueda del árbol (sin pérdida de foco al teclear) + campo específico `[data-el="preset-search"]` + estado explícito sin resultados y resaltado visual (`<mark class="abd-ubm-hl">` y `.is-search-hit`) tanto en ramas del árbol como en la lista de patches al abrir el banco.
+- **Gestión de bancos y patches:** creación contextual de bancos vacíos, fusión entre bancos con deduplicación por `patchHash` y control estricto de `contract.bankCapacity` (`bankMerger.js`), propiedades completas con descarga de adjuntos `source/*`, especificaciones hardware (`Specs`), decodificación de parámetros por contrato (`Pro-800`, `DX7`, `CZ-101/1000/5000/1`, `D-50`, `Juno-106/HS-60`, `DeepMind`, `Virus`, `MS2000`), comparador `A vs B`, operaciones masivas, editor Hex, pegado rápido `Ctrl+V`, atajos `?`, envío/captura MIDI hardware, backup/restauración `.abdbackup.zip` (`workspaceBackup.js`) y exportación multi-formato.
+
+---
+
+## 5. Compilación y Verificación
+
+```powershell
+# 1. Dependencias del repositorio
+npm install
+
+# 2. Bundle WebUI y tests del motor @abdsynths/bank-manager-workspace
+npm run build:webui
+npx vitest run packages/workspace/tests/workspace.test.js
+
+# 3. Suite compartida en ABDShared (core, drivers, UI Zero-Iframe y contratos)
+cd ..\ABDShared
+npx vitest run tests/bankManagerCore.test.js tests/banksStorage.test.js tests/unifiedBankManager.test.js Contracts/Contracts.test.js
+
+# 4. Host C++20 sin JUCE (ABDBankManager_DryApp + ABDBankManagerCoreTests)
+cd ..\ABDBankManager
+cmake -B build-dry -S .
+cmake --build build-dry --config Release --target ABDBankManager_DryApp ABDBankManagerCoreTests
+ctest --test-dir build-dry -C Release --output-on-failure
 ```
 
-## Credits
+---
 
-- DSP architecture patterns from ABDMS2000, ABDEep, ABDCZ101, ABDJUNiO601
-- SysEx adapter patterns inspired by KnobKraft Orm (christofmuc/KnobKraft-orm)
-- Built with JUCE 8, C++20, TypeScript, Vite, Tauri, Dexie.js, Zod
-## Documentation & Integration Guides
+## 6. Estado y Siguientes Hitos
 
-- 📘 [**Guía Técnica de Integración en Sintetizadores (DOCS/SYNTH_INTEGRATION_GUIDE.md)**](DOCS/SYNTH_INTEGRATION_GUIDE.md) — Paso a paso para integrar el Bank Manager en ABDMS2000, ABDCZ101, ABDJUNiO601, ABDEep, etc.
-- 📐 [Architecture Documentation](DOCS/architecture.md) — Visión global de subsistemas y contratos.
-- 📋 [Contract Matrix](DOCS/contract-matrix.md) — Matriz comparativa de especificaciones por fabricante.
-- 🗺️ [Roadmap](ROADMAP.md) — Estado de fases e hitos de integración.
-- 🤝 [Handoff Notes](HANDOFF.md) — Notas para desarrollo y mantenimiento.
+- **Completado en `ABDBankManager` (`v0.3.0`):** Fase B6 cerrada (retirados `legacy.html`, `root.html`, `WebUI/src/app.js`), codecs por contrato (`DX7`, `CZ`, `D-50`, `Juno-106`), atajos `?`/`Ctrl+V`, comparador `A vs B`, transferencia MIDI hardware (`Send`/`Fetch`) y Backup/Restauración CAS versionado (`workspaceBackup.js`).
+- **Pendiente de activación en UI de sintes (`ABDMCX0X`, `ABDJUNiO601`, `ABDMikroVius`):** las capas opt-in Zero-Iframe + `onOpenBackup` ya están implementadas y testeadas en los 3 repositorios; falta enlazar el botón/menú principal de cada sinte en vivo y conectar el puente C++/WASM FSK de `ABDJUNiO601` al registro de importadores.

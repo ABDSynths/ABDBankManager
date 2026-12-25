@@ -3,12 +3,13 @@
 
 #pragma once
 
-namespace ABD::BankManager {
+namespace ABD::BankManager
+{
 
-constexpr const char* kVersion = "0.1.0";
-constexpr const char* kBuildNumber = "2026.10.10.0621";
-constexpr const char* kBuildTimestamp = "2026-10-10T06:21:46.895Z";
-constexpr const char* kGitCommit = "4bfa8fb";
-constexpr const char* kGitBranch = "main";
+constexpr const char* kVersion        = "0.1.0";
+constexpr const char* kBuildNumber    = "2026.12.10.1147";
+constexpr const char* kBuildTimestamp = "2026-12-10T11:47:25.902Z";
+constexpr const char* kGitCommit      = "fc3419a";
+constexpr const char* kGitBranch      = "main";
 
 } // namespace ABD::BankManager

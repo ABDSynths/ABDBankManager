@@ -1,25 +1,8 @@
-import { checkDuplicate } from './fingerprint.js';
-
 /**
- * Returns imported patches split into accepted and duplicates.
- * Duplicates are never deleted or overwritten by this helper.
+ * Re-export de fuente unica: ABDShared/Code/BankManager/Core/deduplication.js
  */
-export function partitionDuplicates(importedPatches, existingPatches, mode = 'allow') {
-  if (mode === 'allow') return { accepted: importedPatches, duplicates: [] };
-
-  const accepted = [];
-  const duplicates = [];
-  const seen = [...existingPatches];
-
-  for (const patch of importedPatches) {
-    const duplicate = checkDuplicate(patch.fingerprint, seen);
-    if (duplicate.isDuplicate) {
-      duplicates.push({ patch, existingPatch: duplicate.existingPatch });
-    } else {
-      accepted.push(patch);
-      seen.push(patch);
-    }
-  }
-
-  return { accepted, duplicates };
-}
+export {
+  partitionDuplicates,
+  findBankDuplicates,
+  findCrossBankDuplicates,
+} from "@abdsynths/shared/bank-manager-core/deduplication.js";

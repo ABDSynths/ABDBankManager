@@ -7,9 +7,10 @@
  * transporte, además del caso `_handleMessage` ya cubierto en hostContextBridge.test.js.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { MODEL_CONTRACTS } from "../../src/contracts/modelContracts.js";
 
-const TOTAL = 22;
+const TOTAL = MODEL_CONTRACTS.length;
 
 let host;
 let bridge;
@@ -46,15 +47,15 @@ function makeParentBridge() {
     },
     handlerCount(action) {
       return handlers.get(action)?.size ?? 0;
-    }
+    },
   };
 }
 
 function makeContainer() {
   return {
-    innerHTML: '',
+    innerHTML: "",
     querySelector: () => null,
-    querySelectorAll: () => []
+    querySelectorAll: () => [],
   };
 }
 
@@ -62,7 +63,7 @@ function renderedIds(container) {
   return [...container.innerHTML.matchAll(/data-model-id="([^"]+)"/g)].map((m) => m[1]);
 }
 
-describe('BridgeManager en modo plugin-host', () => {
+describe("BridgeManager en modo plugin-host", () => {
   beforeEach(async () => {
     vi.resetModules(); // asegura una instancia nueva del singleton con el window de este test
     host = makeParentBridge();
@@ -70,10 +71,10 @@ describe('BridgeManager en modo plugin-host', () => {
     globalThis.document = { contains: (el) => mounted.has(el) };
     mounted.clear();
 
-    ({ bridge } = await import('../../src/bridge/bridgeManager.js'));
-    ({ initHostContext } = await import('../../src/core/hostContext.js'));
-    ({ renderModelSelector } = await import('../../src/ui/components/modelSelector.js'));
-    ({ createSoftwareTransport } = await import('../../src/bridge/softwareTransport.js'));
+    ({ bridge } = await import("../../src/bridge/bridgeManager.js"));
+    ({ initHostContext } = await import("../../src/core/hostContext.js"));
+    ({ renderModelSelector } = await import("../../src/ui/components/modelSelector.js"));
+    ({ createSoftwareTransport } = await import("../../src/bridge/softwareTransport.js"));
   });
 
   afterEach(() => {
@@ -83,102 +84,102 @@ describe('BridgeManager en modo plugin-host', () => {
     delete globalThis.document;
   });
 
-  it('detecta el host y se suscribe a hostModel por parentBridge.on', () => {
-    expect(bridge.type).toBe('plugin-host');
+  it("detecta el host y se suscribe a hostModel por parentBridge.on", () => {
+    expect(bridge.type).toBe("plugin-host");
     expect(bridge.connected).toBe(true);
-    expect(host.handlerCount('hostModel')).toBe(1);
+    expect(host.handlerCount("hostModel")).toBe(1);
   });
 
-  it('filtra el selector cuando el host emite hostModel', () => {
+  it("filtra el selector cuando el host emite hostModel", () => {
     const container = makeContainer();
     mounted.add(container);
     renderModelSelector(container, { contextModelId: null });
     expect(renderedIds(container)).toHaveLength(TOTAL);
 
     unsubscribe = initHostContext(bridge);
-    host.emit('hostModel', { modelId: 'abd-sm002' });
+    host.emit("hostModel", { modelId: "abd-sm002" });
 
     const ids = renderedIds(container);
     expect(ids).toHaveLength(3);
-    expect(ids).toEqual(expect.arrayContaining(['abd-sm002', 'korg-ms2000', 'korg-microkorg']));
+    expect(ids).toEqual(expect.arrayContaining(["abd-sm002", "korg-ms2000", "korg-microkorg"]));
     expect(container.innerHTML).not.toContain('data-model-id="roland-juno106"');
   });
 
-  it('ignora los hostModel sin modelId', () => {
+  it("ignora los hostModel sin modelId", () => {
     const container = makeContainer();
     mounted.add(container);
     renderModelSelector(container, { contextModelId: null });
 
     unsubscribe = initHostContext(bridge);
-    host.emit('hostModel', {});
-    host.emit('hostModel', { modelId: '' });
+    host.emit("hostModel", {});
+    host.emit("hostModel", { modelId: "" });
 
     expect(renderedIds(container)).toHaveLength(TOTAL);
   });
 
-  it('se suscribe y reenvía las respuestas del transporte de software', () => {
+  it("se suscribe y reenvía las respuestas del transporte de software", () => {
     // Sin estas suscripciones el transporte solo podía morir por timeout: el
     // anfitrión contesta por `parentBridge`, no por `_handleMessage`.
-    const replies = ['preset.data', 'bank.data', 'preset.written', 'bank.written', 'preset.captured', 'preset.error'];
+    const replies = ["preset.data", "bank.data", "preset.written", "bank.written", "preset.captured", "preset.error"];
     for (const action of replies) expect(host.handlerCount(action)).toBe(1);
 
     const seen = [];
     for (const action of replies) bridge.on(action, (data) => seen.push({ action, data }));
 
-    host.emit('preset.data', { requestId: 'r1', slot: 2, payload: 'AAAA' });
-    host.emit('bank.written', 128);
-    host.emit('preset.error', 'no device');
+    host.emit("preset.data", { requestId: "r1", slot: 2, payload: "AAAA" });
+    host.emit("bank.written", 128);
+    host.emit("preset.error", "no device");
 
     expect(seen).toEqual([
-      { action: 'preset.data', data: { requestId: 'r1', slot: 2, payload: 'AAAA' } },
-      { action: 'bank.written', data: 128 },
-      { action: 'preset.error', data: 'no device' }
+      { action: "preset.data", data: { requestId: "r1", slot: 2, payload: "AAAA" } },
+      { action: "bank.written", data: 128 },
+      { action: "preset.error", data: "no device" },
     ]);
   });
 
-  it('un fetch del transporte de software se resuelve con la respuesta del host', async () => {
+  it("un fetch del transporte de software se resuelve con la respuesta del host", async () => {
     const contract = {
-      modelId: 'abd-sm002',
-      displayName: 'ABD MS 2000 (SM002)',
+      modelId: "abd-sm002",
+      displayName: "ABD MS 2000 (SM002)",
       bankCapacity: 2,
       dumpTimeoutMs: 200,
       interMessageDelayMs: 0,
-      transport: { software: { systems: ['native'], read: true, write: true, capture: true } }
+      transport: { software: { systems: ["native"], read: true, write: true, capture: true } },
     };
     const transport = createSoftwareTransport({ contract });
 
     const pending = transport.fetchPatch(1);
-    const request = host.lastSent('preset.read');
-    expect(request.data).toMatchObject({ system: 'native', slot: 1 });
+    const request = host.lastSent("preset.read");
+    expect(request.data).toMatchObject({ system: "native", slot: 1 });
 
-    host.emit('preset.data', {
+    host.emit("preset.data", {
       requestId: request.data.requestId,
       slot: 1,
-      name: 'From the host',
-      payload: Buffer.from([0xAA, 0xBB]).toString('base64')
+      name: "From the host",
+      payload: Buffer.from([0xaa, 0xbb]).toString("base64"),
     });
 
     const patch = await pending;
-    expect(patch).toMatchObject({ slot: 1, name: 'From the host' });
-    expect(Array.from(patch.rawData)).toEqual([0xAA, 0xBB]);
+    expect(patch).toMatchObject({ slot: 1, name: "From the host" });
+    expect(Array.from(patch.rawData)).toEqual([0xaa, 0xbb]);
     transport.close();
   });
 
-  it('destroy() da de baja el handler del host y deja de aplicar contexto', () => {
+  it("destroy() da de baja el handler del host y deja de aplicar contexto", () => {
     const container = makeContainer();
     mounted.add(container);
-    renderModelSelector(container, { contextModelId: 'abd-sm002' });
+    renderModelSelector(container, { contextModelId: "abd-sm002" });
     expect(renderedIds(container)).toHaveLength(3);
 
     unsubscribe = initHostContext(bridge);
-    expect(host.handlerCount('hostModel')).toBe(1);
+    expect(host.handlerCount("hostModel")).toBe(1);
 
     bridge.destroy();
 
-    expect(host.handlerCount('hostModel')).toBe(0);
+    expect(host.handlerCount("hostModel")).toBe(0);
     expect(bridge.listeners.size).toBe(0);
 
-    host.emit('hostModel', { modelId: 'roland-juno106' });
+    host.emit("hostModel", { modelId: "roland-juno106" });
 
     expect(renderedIds(container)).toHaveLength(3); // contexto anterior intacto
   });

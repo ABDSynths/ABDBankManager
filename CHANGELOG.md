@@ -5,6 +5,28 @@ All notable changes to ABD Universal Bank Manager will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-11
+
+### Added
+- **Decodificador y codecs de parámetros por contrato (Paso 1)**: `contractParameterCodec.js` + `dx7VmemSchema.js` (DX7 VMEM) + `contractSysexUnpack.js` (Casio CZ-101/1000/5000/1 con cabecera real de 7 bytes, Roland D-50 DT1 y Roland Juno-106 / HS-60 single patch vs bulk) integrados en `presetParamsModal.js` y `unifiedBankToolsAction.js`.
+- **Atajos globales y pegado Hex (Paso 2)**: `bankShortcuts.js` añade modal de referencia `?` y pegado directo de tramas hexadecimales desde portapapeles (`Ctrl+V`) conectados en `unifiedStandalone.js` (`Edición` y `Ayuda`).
+- **Comparador lado a lado `A vs B` (Paso 3)**: `presetCompareModal.js` integrado desde `presetContextMenu.js`, `unifiedBankPresetsView.js` y `unifiedBankExtraActions.js` con exportación CSV de diferencias.
+- **Envío y captura MIDI hardware (Paso 4)**: `hardwareMidiTransfer.js`, `hardwareTransferModal.js` y `standaloneHardwareMidi.js` con persistencia de puertos en `hardwareMidiModal.js` para volcar bancos al hardware y solicitar dumps SysEx.
+- **Backup y Restauración CAS versionado (Paso 5)**: `workspaceBackup.js` + `workspaceBackupModal.js` + `standaloneBackup.js` con exportación `.abdbackup.zip` (workspace completo o filtrado automáticamente por `scopeModels` en embebido), detección de conflictos por `revision`/`contentHash`/`baseContentHash`, preservación CAS `_originals/`/`_covers/` + `brand.json`/`model.json` y estrategias `skip`/`keepBoth`/`overwrite`.
+- **Capas Zero-Iframe + Backup acotado en sintes**: creadas e integradas las capas opt-in (`McxWorkspaceDriver.ts`/`McxUnifiedBankBridge.ts`/`McxBankModalMigrate.ts` en `ABDMCX0X`, `junoWorkspaceDriver.js`/`junoUnifiedBankBridge.js`/`junoUnifiedBankModal.js` en `ABDJUNiO601`, `mikroViusWorkspaceDriver.js`/`mikroViusUnifiedBankBridge.js`/`mikroViusUnifiedBankModal.js` en `ABDMikroVius`), más mejoras FSK de cuadratura $O(1)$ / PLL por flanco y recuperación 8-bit Juno-60 en `ABDJUNiO601` (`JunoTapeDecoder.h`).
+
+### Removed
+- **Cierre final de Fase B6 (retirada de UI clásica)**: eliminados `WebUI/legacy.html`, `WebUI/root.html`, `WebUI/src/app.js`, las entradas de build correspondientes en `WebUI/vite.config.js`, el selector/botón `Legacy Reference` de `unifiedStandalone.js`/`unifiedStandalone.css` y las líneas de referencia en `start.bat`.
+
+## [0.2.0] - 2026-12-10
+
+### Added / Changed
+- **Standalone Unificado Zero-Iframe (Fase B6)**: `WebUI/index.html` (`unifiedStandalone.js`, `< 200` L) adopta `UnifiedBankView` (`ABDShared`), `SynthNavBar` multi-idioma ES/EN, `THEME_FAMILIES` (`11/11` L/D), `GlobalSettingsModal` (estilos y secciones deduplicadas) con migrador asistido de workspace (`workspaceMigrationModal.js`), selector MIDI `createHardwareMidiButton`, especificaciones técnicas por contrato (`hardwareSpecsModal`), detalle e inspector/editor Hex de presets y creación/borrado/edición de bancos en disco (`WebFsAccessDriver` / `BanksWorkspaceService`). `legacy.html` permanece como referencia temporal hasta su retirada aprobada.
+- **Paquete `@abdsynths/bank-manager-workspace` + CAS `_originals/` y `_covers/`**: descompresión recursiva `.zip` (STORE, DEFLATE e Implode Method 6 en `zipExplode.js`), identidad por contenido parseado (`contentHash` / `baseContentHash` / `revision` en `importDedupe.js`), almacén único por hash `_originals/<sourceHash><ext>` (`originalsStore.js`) y `_covers/<coverHash>.<ext>` (`storeCoverDataUrl`), exportación `.abdbank` portable (`hydrateAbdbankPortable`), menú contextual y lista en Propiedades de descargables originales, galería de *Portadas existentes* (`existingCoversGallery.js`), espejo automático en `_covers/` de logos SVG de marcas, imágenes WebP de equipos y portadas rompler sin alterar los ZIPs PCM (`catalogAssetMirror.js`), ingesta automática de presets sueltos (`singles.abdbank`) y fusión entre bancos con deduplicación por `patchHash` y control de `contract.bankCapacity` (`bankMerger.js`).
+- **Metadatos declarativos `brand.json` / `model.json` y promoción de contratos**: creación y edición guiada de marcas y equipos personalizados (`brandModelModal.js`, `brandModelTemplate.js`, `catalogMetaStore.js`) con atributos base de contrato (`banksCount`, `bankCapacity`, `sysexHeader` opcional, `hardwareSpecs`) y promoción automática cuando existe o se añade un contrato oficial (`promoteBrandModelMeta`).
+- **Árbol adaptativo 3 niveles, splitter y búsqueda transversal de presets**: árbol colapsable `Marca > Equipo > Banco` con poda automática en modo embebido, nombres limpios en hojas y favorito en ficha (`unifiedBankTreeView.js`), divisor lateral colapsable/arrastrable con auto-ajuste (`sidebarSplitter.js`), indexación de `presetNames[]` en `index.cache.json` v2 (`workspaceScanner.js`) y campo `[data-el="preset-search"]` con preservación de foco/cursor y resaltado `<mark class="abd-ubm-hl">` / `.is-search-hit` en árbol y presets.
+- **Compatibilidad `ABDModular` y `ABDMCX0X`**: contrato oficial `abd_modular.json` / `abd-modular.ts`, importación/exportación de `.abdmodbank` y enrutado de `.abdmod` individuales vía `modularBankIoAdapter.mjs` (`packaging: "workspace"`, `revision`, `hydrateAbdbankPortable`); lectura no destructiva de bancos `abd_structured_rompler` (`schemaVersion: "1.0.0"`, `romplerBankHelper.js`), enrutado de `.abdpart`/`.abdmulti` y deduplicación en catálogo standalone (`unifiedStandaloneCatalog.js`).
+
 ## [Unreleased]
 
 ### Added

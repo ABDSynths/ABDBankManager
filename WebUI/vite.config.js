@@ -1,59 +1,49 @@
-import { defineConfig } from 'vite';
-import path from 'node:path';
-import fs from 'node:fs';
+import { defineConfig } from "vite";
+import path from "node:path";
+import fs from "node:fs";
 
-// Este repo sirve DOS WebUI distintas desde el mismo Vite dev/build:
-//   1) WebUI principal (WebUI/) -- sandbox / standalone / host propio.
-//   2) WebUI embebida del Bank Manager (WebUI/abdbank/) -- la pagina HTML que
-//      aloja el iframe del BankManagerModal cuando el synth la sirve como
-//      recurso propio.
-// El mundo embebido tiene DOS directorios staticos: CMake globs "WebUI/vendor/*"
-// y "WebUI/public/*" y el provider embebido los resuelve aplanados por basename.
-// Vite solo admite UN publicDir, asi que aqui publicDir queda desactivado y un
-// plugin propio los sirve (dev) y los copia (build) en la raiz con la misma
-// semantica en ambos casos: public/ pisa a vendor/ si alguna ruta choca. Asi
-// embebido, vite dev y dist ven exactamente las mismas rutas en la raiz.
+// Sirve WebUI principal (index.html + unified.html) y WebUI embebida (abdbank/) desde dos publicDirs (public > vendor).
 const WEBUI_ROOT = __dirname;
-const PROJECT_ROOT = path.resolve(WEBUI_ROOT, '..');
-const EMBEDDED_WEBUI_DIR = path.resolve(WEBUI_ROOT, 'abdbank');
+const PROJECT_ROOT = path.resolve(WEBUI_ROOT, "..");
+const EMBEDDED_WEBUI_DIR = path.resolve(WEBUI_ROOT, "abdbank");
 
-const DEV_SERVE_ORDER = ['public', 'vendor']; // precedencia en dev: public gana
-const BUILD_COPY_ORDER = ['vendor', 'public']; // copia en build: public se copia al final
+const DEV_SERVE_ORDER = ["public", "vendor"]; // precedencia en dev: public gana
+const BUILD_COPY_ORDER = ["vendor", "public"]; // copia en build: public se copia al final
 
 const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.htm': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.ico': 'image/x-icon',
-  '.md': 'text/markdown; charset=utf-8',
-  '.txt': 'text/plain; charset=utf-8',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.wasm': 'application/wasm'
+  ".html": "text/html; charset=utf-8",
+  ".htm": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".map": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".ico": "image/x-icon",
+  ".md": "text/markdown; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".wasm": "application/wasm",
 };
 
 // Resuelve una URL contra los dos directorios estaticos, en orden de precedencia.
 // Devuelve la ruta absoluta o null. No escapa de WEBUI_ROOT ni indexa directorios.
 function resolveStaticFile(urlPath) {
-  let rel = urlPath.split('?')[0].split('#')[0];
+  let rel = urlPath.split("?")[0].split("#")[0];
   try {
     rel = decodeURIComponent(rel);
   } catch {
     return null;
   }
-  if (rel.includes('\0')) return null;
-  rel = rel.replace(/^\/+/, '').replace(/\/+$/, '');
-  if (!rel || rel.split(/[/\\]/).includes('..')) return null;
+  if (rel.includes("\0")) return null;
+  rel = rel.replace(/^\/+/, "").replace(/\/+$/, "");
+  if (!rel || rel.split(/[/\\]/).includes("..")) return null;
 
   for (const dir of DEV_SERVE_ORDER) {
     const base = path.resolve(WEBUI_ROOT, dir);
@@ -67,7 +57,7 @@ function resolveStaticFile(urlPath) {
     }
     if (st.isFile()) return abs;
     if (st.isDirectory()) {
-      const index = path.join(abs, 'index.html');
+      const index = path.join(abs, "index.html");
       if (fs.existsSync(index)) return index;
     }
   }
@@ -76,23 +66,24 @@ function resolveStaticFile(urlPath) {
 
 function dualPublicDirs() {
   return {
-    name: 'dual-public-dirs',
+    name: "dual-public-dirs",
     // Dev: middleware propio ANTES de los internals de vite, para que las dos
     // carpetas se sirvan en la raiz igual que hace publicDir (y igual que el
     // plugin embebido). Lo que no exista en ellas cae al pipeline normal.
     configureServer(server) {
+      server.watcher.add(path.resolve(PROJECT_ROOT, "packages/workspace/src"));
       server.middlewares.use((req, res, next) => {
-        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-        const file = resolveStaticFile(req.url || '');
+        if (req.method !== "GET" && req.method !== "HEAD") return next();
+        const file = resolveStaticFile(req.url || "");
         if (!file) return next();
-        res.setHeader('Content-Type', MIME[path.extname(file).toLowerCase()] || 'application/octet-stream');
-        if (req.method === 'HEAD') {
+        res.setHeader("Content-Type", MIME[path.extname(file).toLowerCase()] || "application/octet-stream");
+        if (req.method === "HEAD") {
           res.statusCode = 200;
           res.end();
           return;
         }
         const stream = fs.createReadStream(file);
-        stream.on('error', () => {
+        stream.on("error", () => {
           if (res.headersSent) res.destroy();
           else next();
         });
@@ -102,7 +93,7 @@ function dualPublicDirs() {
     // Build: tras escribir el bundle, copia las dos carpetas a la raiz de dist
     // (vendor primero y public encima, misma precedencia que en dev).
     closeBundle() {
-      const outDir = path.resolve(WEBUI_ROOT, '../dist/webui');
+      const outDir = path.resolve(WEBUI_ROOT, "../dist/webui");
       if (!fs.existsSync(outDir)) return;
       for (const dir of BUILD_COPY_ORDER) {
         const src = path.resolve(WEBUI_ROOT, dir);
@@ -115,10 +106,11 @@ function dualPublicDirs() {
       }
 
       // Segunda pagina estatica del repo: WebUI embebida del Bank Manager.
-      // Esta se sirve desde el host o desde vite, pero Vite no la bundlea ni la
+      // Esta se sirve desde el host o desde vite, pero Vite no la bundlea ni la
+
       // transforma: solo debe llegar copiada a dist/webui/abdbank/.
       if (fs.existsSync(EMBEDDED_WEBUI_DIR)) {
-        const embeddedOut = path.resolve(outDir, 'abdbank');
+        const embeddedOut = path.resolve(outDir, "abdbank");
         fs.rmSync(embeddedOut, { recursive: true, force: true });
         fs.mkdirSync(embeddedOut, { recursive: true });
         for (const entry of fs.readdirSync(EMBEDDED_WEBUI_DIR, { withFileTypes: true })) {
@@ -131,7 +123,7 @@ function dualPublicDirs() {
           }
         }
       }
-    }
+    },
   };
 }
 
@@ -145,7 +137,7 @@ function extraHtmlEntries() {
     for (const entry of fs.readdirSync(EMBEDDED_WEBUI_DIR, { withFileTypes: true })) {
       if (!entry.isFile()) continue;
       const ext = path.extname(entry.name).toLowerCase();
-      if (ext === '.html' || ext === '.htm') {
+      if (ext === ".html" || ext === ".htm") {
         const name = path.basename(entry.name, ext);
         entries[name] = path.resolve(EMBEDDED_WEBUI_DIR, entry.name);
       }
@@ -155,6 +147,7 @@ function extraHtmlEntries() {
 }
 
 export default defineConfig({
+  base: "./",
   root: path.resolve(__dirname),
   // vite solo admite un publicDir; los dos los maneja dualPublicDirs() abajo.
   publicDir: false,
@@ -163,29 +156,39 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     fs: {
-      allow: ['..', path.resolve(__dirname, '../../ABDSharedAssets')]
+      allow: ["..", path.resolve(__dirname, "../../ABDShared")],
     },
     middlewareMode: false,
     watch: {
-      ignored: ['**/dist/**', '**/node_modules/**']
-    }
+      ignored: ["**/dist/**", "**/node_modules/**"],
+    },
   },
   build: {
-    outDir: path.resolve(__dirname, '../dist/webui'),
+    outDir: path.resolve(__dirname, "../dist/webui"),
     emptyOutDir: true,
     sourcemap: true,
     rollupOptions: {
       input: {
-        main: path.resolve(__dirname, 'index.html'),
-        root: path.resolve(__dirname, 'root.html'),
-        ...extraHtmlEntries()
-      }
-    }
+        main: path.resolve(__dirname, "index.html"),
+        unified: path.resolve(__dirname, "unified.html"),
+        ...extraHtmlEntries(),
+      },
+    },
   },
   resolve: {
     alias: {
-      '@webui': path.resolve(__dirname, 'src'),
-      '@abdsynths/shared': path.resolve(__dirname, '../../ABDSharedAssets')
-    }
-  }
+      "@webui": path.resolve(__dirname, "src"),
+      "@abdsynths/bank-manager-workspace": path.resolve(__dirname, "../packages/workspace/src/index.js"),
+      "@abdsynths/shared/bank-manager-contracts": path.resolve(
+        __dirname,
+        "../../ABDShared/Code/BankManager/Contracts/index.ts",
+      ),
+      "@abdsynths/shared/bank-manager-core": path.resolve(__dirname, "../../ABDShared/Code/BankManager/Core"),
+      "@abdsynths/shared/components": path.resolve(__dirname, "../../ABDShared/Components"),
+      "@abdsynths/shared/utils": path.resolve(__dirname, "../../ABDShared/Utils"),
+      "@abdsynths/shared/assets": path.resolve(__dirname, "../../ABDShared/Assets"),
+      "@abdsynths/shared/styles": path.resolve(__dirname, "../../ABDShared/Assets/styles"),
+      "@abdsynths/shared": path.resolve(__dirname, "../../ABDShared"),
+    },
+  },
 });

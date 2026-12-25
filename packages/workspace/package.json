@@ -1,0 +1,16 @@
+{
+  "name": "@abdsynths/bank-manager-workspace",
+  "version": "0.1.0",
+  "description": "Headless workspace scanner, format importer registry, classifier and cover codec for ABDSynths",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.11"
+  }
+}

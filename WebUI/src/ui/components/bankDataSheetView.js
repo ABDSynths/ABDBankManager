@@ -1,0 +1,146 @@
+/**
+ * HTML rendering helpers for MF.7 Bank Data Sheet Panel.
+ */
+
+import { file, chevronDown } from "../icons.js";
+
+export function escHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = s || "";
+  return d.innerHTML;
+}
+
+export const TAG_SUGGESTIONS = [
+  "factory",
+  "user",
+  "community",
+  "commercial",
+  "free",
+  "pads",
+  "leads",
+  "bass",
+  "keys",
+  "strings",
+  "brass",
+  "arps",
+  "sequences",
+  "drums",
+  "perc",
+  "fx",
+  "atmos",
+  "classic",
+  "vintage",
+  "modern",
+  "experimental",
+];
+
+export function formatDate(iso) {
+  if (!iso) return "—";
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString("es-ES", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+export function renderBankDataSheet(bank) {
+  const tags = bank.tags || [];
+  const tagsHtml = tags
+    .map(
+      (t) =>
+        `<span class="bank-tag">${escHtml(t)} <button class="bank-tag-remove" data-tag="${escHtml(t)}">×</button></span>`,
+    )
+    .join("");
+
+  const historyRows = [];
+  if (bank.lastImportDate) historyRows.push({ label: "Last import", value: formatDate(bank.lastImportDate) });
+  if (bank.lastModifiedDate) historyRows.push({ label: "Last modified", value: formatDate(bank.lastModifiedDate) });
+  if (bank.lastSentDate) {
+    historyRows.push({
+      label: "Last sent",
+      value: `${formatDate(bank.lastSentDate)}${bank.lastSentTarget ? ` → ${bank.lastSentTarget}` : ""}`,
+    });
+  }
+  if (bank.creationDate) historyRows.push({ label: "Created", value: formatDate(bank.creationDate) });
+
+  const historyHtml =
+    historyRows.length > 0
+      ? historyRows
+          .map(
+            (r) =>
+              `<div class="spec-field"><span class="spec-label">${r.label}</span><span class="spec-value">${escHtml(r.value)}</span></div>`,
+          )
+          .join("")
+      : '<span class="spec-empty">No history</span>';
+
+  return `
+    <div class="bank-datasheet" id="bank-datasheet">
+      <div class="datasheet-header" id="datasheet-toggle">
+        <span class="datasheet-title">${file} Bank data sheet</span>
+        <span class="datasheet-arrow">${chevronDown}</span>
+      </div>
+      <div class="datasheet-body collapsed" id="datasheet-body">
+        <div class="datasheet-grid">
+          <div class="datasheet-section">
+            <div class="datasheet-section-title">Information</div>
+            <div class="patch-info-field">
+              <span class="patch-info-label">Description</span>
+              <textarea class="patch-info-input datasheet-textarea" id="ds-description" placeholder="Describe this bank..." rows="2">${escHtml(bank.description || "")}</textarea>
+            </div>
+            <div class="patch-info-field">
+              <span class="patch-info-label">Author / Creator</span>
+              <input class="patch-info-input" id="ds-bankAuthor" value="${escHtml(bank.bankAuthor || "")}" placeholder="Author name">
+            </div>
+            <div class="patch-info-field">
+              <span class="patch-info-label">Source / Origin</span>
+              <input class="patch-info-input" id="ds-source" value="${escHtml(bank.source || "")}" placeholder="e.g. Factory ROM, Imported from...">
+            </div>
+            <div class="patch-info-field">
+              <span class="patch-info-label">License</span>
+              <input class="patch-info-input" id="ds-license" value="${escHtml(bank.license || "")}" placeholder="e.g. Freeware, MIT, Proprietary">
+            </div>
+          </div>
+          <div class="datasheet-section">
+            <div class="datasheet-section-title">Technical</div>
+            <div class="patch-info-field">
+              <span class="patch-info-label">Firmware compatible</span>
+              <input class="patch-info-input" id="ds-firmwareCompat" value="${escHtml(bank.firmwareCompat || "")}" placeholder="e.g. v1.4.4+, 2.0.7+">
+            </div>
+            <div class="patch-info-field">
+              <span class="patch-info-label">Known issues</span>
+              <textarea class="patch-info-input datasheet-textarea" id="ds-knownIssues" placeholder="Known issues..." rows="2">${escHtml(bank.knownIssues || "")}</textarea>
+            </div>
+          </div>
+          <div class="datasheet-section">
+            <div class="datasheet-section-title">Tags</div>
+            <div class="bank-tags" id="bank-tags">${tagsHtml || '<span class="bank-tags-empty">No tags</span>'}</div>
+            <div class="bank-tags-add">
+              <input class="patch-info-input" id="ds-new-tag" placeholder="Add tag..." style="width:120px;">
+              <button class="btn btn-sm" id="ds-add-tag">+ Add</button>
+            </div>
+            <div class="bank-tag-suggestions" id="bank-tag-suggestions">
+              ${TAG_SUGGESTIONS.filter((t) => !tags.includes(t))
+                .slice(0, 12)
+                .map((t) => `<button class="bank-tag-suggestion" data-tag="${t}">${t}</button>`)
+                .join("")}
+            </div>
+          </div>
+          <div class="datasheet-section">
+            <div class="datasheet-section-title">Notas</div>
+            <textarea class="patch-info-input datasheet-textarea" id="ds-bankNotes" placeholder="Free-form notes..." rows="3">${escHtml(bank.bankNotes || "")}</textarea>
+          </div>
+          <div class="datasheet-section">
+            <div class="datasheet-section-title">History</div>
+            <div class="datasheet-history">${historyHtml}</div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
