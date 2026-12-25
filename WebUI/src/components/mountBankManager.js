@@ -46,7 +46,7 @@ export const BANK_MANAGER_HTML = `
             </div>
             <div id="panel-content" style="display:none;"></div>
             <div class="drop-zone" id="drop-zone" style="display:none;">
-                <div class="drop-zone-icon">📁</div>
+                <div class="drop-zone-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg></div>
                 <div class="drop-zone-text">Drop .syx, .abdbank, .abdlibrary, or .json files here</div>
                 <div class="drop-zone-hint">or paste hex with Ctrl+V</div>
             </div>
@@ -70,11 +70,11 @@ export const BANK_MANAGER_HTML = `
  */
 export async function mountBankManager(containerElement, options = {}) {
   if (!containerElement) {
-    throw new Error('[mountBankManager] Se requiere un containerElement válido.');
+    throw new Error("[mountBankManager] Se requiere un containerElement válido.");
   }
 
   // Establecer puente global si se proporciona
-  if (options.bridge && typeof window !== 'undefined') {
+  if (options.bridge && typeof window !== "undefined") {
     window.__synthBridge = options.bridge;
   }
 
@@ -83,29 +83,29 @@ export async function mountBankManager(containerElement, options = {}) {
 
   // Cargar dinámicamente la lógica de la app
   let appModule = null;
-  if (typeof options.appInit === 'function') {
+  if (typeof options.appInit === "function") {
     await options.appInit();
   } else {
     try {
       // Import dinámico de la lógica canónica de Bank Manager en el monorepo
-      appModule = await import('../../../WebUI/src/app.js');
-      if (typeof appModule?.init === 'function') {
+      appModule = await import("../../../WebUI/src/app.js");
+      if (typeof appModule?.init === "function") {
         await appModule.init();
       }
-      if (typeof appModule?.setupDragDrop === 'function') {
+      if (typeof appModule?.setupDragDrop === "function") {
         appModule.setupDragDrop();
       }
     } catch (e) {
-      console.warn('[mountBankManager] No se pudo cargar automáticamente app.js:', e);
+      console.warn("[mountBankManager] No se pudo cargar automáticamente app.js:", e);
     }
   }
 
   return {
     unmount() {
-      if (typeof appModule?.cleanup === 'function') {
+      if (typeof appModule?.cleanup === "function") {
         appModule.cleanup();
       }
-      containerElement.innerHTML = '';
-    }
+      containerElement.innerHTML = "";
+    },
   };
 }
