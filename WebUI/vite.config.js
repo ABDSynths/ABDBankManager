@@ -181,9 +181,9 @@ export default defineConfig({
       "@abdsynths/bank-manager-workspace": path.resolve(__dirname, "../packages/workspace/src/index.js"),
       "@abdsynths/shared/bank-manager-contracts": path.resolve(
         __dirname,
-        "../../ABDShared/Code/BankManager/Contracts/index.ts",
+        "../../ABDShared/Packages/BankManager/Contracts/index.ts",
       ),
-      "@abdsynths/shared/bank-manager-core": path.resolve(__dirname, "../../ABDShared/Code/BankManager/Core"),
+      "@abdsynths/shared/bank-manager-core": path.resolve(__dirname, "../../ABDShared/Packages/BankManager/Core"),
       "@abdsynths/shared/components": path.resolve(__dirname, "../../ABDShared/Components"),
       "@abdsynths/shared/utils": path.resolve(__dirname, "../../ABDShared/Utils"),
       "@abdsynths/shared/assets": path.resolve(__dirname, "../../ABDShared/Assets"),

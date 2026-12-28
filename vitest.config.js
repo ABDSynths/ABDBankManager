@@ -33,7 +33,7 @@ export default defineConfig({
       "@adapters": path.resolve(__dirname, "Source/Adapters"),
       "@store": path.resolve(__dirname, "WebUI/src/store"),
       "@ui": path.resolve(__dirname, "WebUI/src/ui"),
-      "@abdsynths/shared/bank-manager-core": path.resolve(__dirname, "../ABDShared/Code/BankManager/Core"),
+      "@abdsynths/shared/bank-manager-core": path.resolve(__dirname, "../ABDShared/Packages/BankManager/Core"),
       "@abdsynths/shared": path.resolve(__dirname, "../ABDShared"),
     },
   },

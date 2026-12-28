@@ -17,7 +17,7 @@ import {
   ABYSSMIND_PRO_ENVELOPE_FORMAT,
   decodeAbyssMindProNativePayload,
   encodeAbyssMindProNativePayload,
-} from "../../../../ABDShared/Code/BankManager/Contracts/Models/behringerDm12ProCodec.ts";
+} from "../../../../ABDShared/Packages/BankManager/Contracts/Models/behringerDm12ProCodec.ts";
 
 let createSoftwareTransport;
 
