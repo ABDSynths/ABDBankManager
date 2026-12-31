@@ -26,7 +26,7 @@ else()
     include(FetchContent)
     FetchContent_Declare(
         ABDShared
-        GIT_REPOSITORY https://github.com/ajabadia/ABDShared.git
+        GIT_REPOSITORY https://github.com/ABDSynths/ABDShared.git
         GIT_TAG        main
         GIT_SHALLOW    TRUE
     )

@@ -64,7 +64,7 @@ export function mountStandaloneNavbar({
       version: "0.2.0",
       author: "ABDSynths",
       copyright: "© 2026 ABDSynths",
-      manifestUrl: "https://raw.githubusercontent.com/ajabadia/ABDSynths-releases/main/manifests/abdbankmanager.json",
+      manifestUrl: "https://raw.githubusercontent.com/ABDSynths/ABDSynths-releases/main/manifests/abdbankmanager.json",
     },
     onAction: async (action, value) => {
       if (action === "locale") applyLocale(value);

@@ -164,7 +164,7 @@ jobs:
       - name: Checkout ABDBankManager (for JUCE submodule)
         uses: actions/checkout@v7
         with:
-          repository: ajabadia/ABDBankManager
+          repository: ABDSynths/ABDBankManager
           path: ABDBankManager
           submodules: recursive
 
